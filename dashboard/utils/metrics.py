@@ -53,8 +53,10 @@ def calculate_kpis(data: pd.DataFrame, threshold: int) -> dict[str, float | int]
         "missing_population": missing_population,
         "reachable_population": reachable_population,
         "affected_population": affected_population,
+        # Der Nenner ist die gesamte analysierte Bevölkerung. Fehlende Werte werden
+        # nicht als betroffen gewertet, aber auch nicht als bestätigte Erreichbarkeit.
         "accessibility_pct": (
-            reachable_population / known_population * 100 if known_population else 0.0
+            reachable_population / total_population * 100 if total_population else 0.0
         ),
         "weighted_mean_access_min": mean_access,
     }
