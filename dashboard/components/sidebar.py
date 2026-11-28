@@ -23,7 +23,7 @@ def render_sidebar(data: pd.DataFrame, synthetic: bool = True) -> dict[str, obje
         raise ValueError("Für den ausgewählten Tag gibt es keine gültigen Uhrzeiten.")
 
     quick_targets = {"Morgen": 8, "Mittag": 12, "Abend": 20, "Nacht": 23}
-    quick_label = st.sidebar.selectbox("Schnellwahl", list(quick_targets), index=2)
+    quick_label = st.sidebar.selectbox("Schnellwahl", list(quick_targets), index=3)
     target_hour = min(hours, key=lambda value: abs(value - quick_targets[quick_label]))
 
     previous_date = st.session_state.get("_dashboard_date")
@@ -63,7 +63,7 @@ def render_sidebar(data: pd.DataFrame, synthetic: bool = True) -> dict[str, obje
             "Hinweis: Die angezeigten Werte sind synthetische Testdaten und dienen nur der UI-Entwicklung."
         )
     else:
-        st.sidebar.caption("Datenquelle: konfigurierte CSV-Datei aus der Datenpipeline.")
+        st.sidebar.caption("Echte Parquet-Analyse · 27.–29.11.2026 · Luftlinienentfernung (erste Version).")
     return {
         "date": selected_date,
         "hour": int(selected_hour),
