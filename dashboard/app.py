@@ -135,6 +135,7 @@ def apply_styles() -> None:
           }
           .lr-hero-bar-reachable {background: #53A895;}
           .lr-hero-bar-affected {background: #E17B6D;}
+          .lr-hero-bar-unknown {background: #AAB8C5;}
           .lr-hero-bar-labels {
             display: flex; justify-content: space-between; flex-wrap: wrap;
             gap: .45rem; color: #FFFFFF; font-size: .82rem; margin-top: .5rem;
