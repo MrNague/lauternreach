@@ -16,13 +16,13 @@ def render_charts(
     """Zeigt Tagesverlauf und die Zellen mit dem größten Handlungsbedarf."""
     left, right = st.columns(2, gap="large")
     with left:
-        st.markdown("### Erreichbarkeit im Tagesverlauf")
+        st.markdown("### Bestätigte Erreichbarkeit im Tagesverlauf")
         figure = px.line(
             hourly,
             x="hour",
             y="accessibility_pct",
             markers=True,
-            labels={"hour": "Uhrzeit", "accessibility_pct": "Erreichbare Bevölkerung (%)"},
+            labels={"hour": "Uhrzeit", "accessibility_pct": "Bestätigt erreichbare Bevölkerung (%)"},
         )
         figure.update_traces(line={"width": 3}, marker={"size": 7})
         figure.update_layout(
