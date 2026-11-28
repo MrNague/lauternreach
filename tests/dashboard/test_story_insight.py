@@ -34,11 +34,11 @@ def test_day_and_after_dark_insight_explains_drop_and_newly_affected_people():
     )
 
     assert "Synthetisches Beispielszenario" in headline
-    assert "sinkt um 17,0 % Prozentpunkte" in headline
+    assert "sinkt um 17,0 Prozentpunkte" in headline
     assert "12:00 Uhr: 65,0 %" in detail
     assert "23:00 Uhr: 48,0 %" in detail
     assert "120 Einwohner" in detail
-    assert "Datenabdeckung: 95,0 %" in detail
+    assert "Datenabdeckung zur ausgewählten Uhrzeit: 95,0 %" in detail
 
 
 def test_snapshot_insight_summarizes_reachability_and_coverage():
@@ -73,3 +73,31 @@ def test_selecting_reference_hour_explains_that_no_time_comparison_is_shown():
 
     assert "zugleich die Tagesreferenz" in headline
     assert "Wähle eine andere Uhrzeit" in detail
+
+
+def test_improving_accessibility_is_described_as_an_increase_in_percentage_points():
+    headline, _ = build_story_insight(
+        current=_metrics(70.0),
+        reference=_metrics(65.0),
+        selected_hour=20,
+        reference_hour=12,
+        threshold=25,
+        after_dark=True,
+        synthetic=False,
+    )
+
+    assert "steigt um 5,0 Prozentpunkte" in headline
+
+
+def test_unchanged_accessibility_is_described_without_claiming_an_increase_or_drop():
+    headline, _ = build_story_insight(
+        current=_metrics(65.02),
+        reference=_metrics(65.0),
+        selected_hour=20,
+        reference_hour=12,
+        threshold=25,
+        after_dark=True,
+        synthetic=False,
+    )
+
+    assert "bleibt nahezu unverändert" in headline
