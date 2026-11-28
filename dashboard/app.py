@@ -23,7 +23,7 @@ from dashboard.utils.metrics import get_hourly_metrics
 
 
 st.set_page_config(
-    page_title="LauternReach | Mobilitätsanalyse Kaiserslautern",
+    page_title="LauternReach | Mobilität darf nicht mit dem Tag enden",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -194,8 +194,8 @@ def render_header(method_label: str) -> None:
           <div>
             <div class="lr-eyebrow">Mobilität in Kaiserslautern</div>
             <h1>LauternReach</h1>
-            <p class="lr-brand-slogan">Abends noch zum Bus?</p>
-            <p class="lr-brand-promise">Wir zeigen, wo es schwierig wird – und was helfen könnte.</p>
+            <p class="lr-brand-slogan">Mobilität darf nicht mit dem Tag enden.</p>
+            <p class="lr-brand-promise">Wir zeigen, wo der Weg zum Bus abends schwieriger wird – und was helfen könnte.</p>
           </div>
           <div class="lr-location">
             KAISERSLAUTERN<br>
