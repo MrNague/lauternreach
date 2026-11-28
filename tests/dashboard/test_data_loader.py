@@ -89,7 +89,7 @@ def test_configured_data_path_is_used(tmp_path, monkeypatch):
     path = tmp_path / "external_data.csv"
     source.to_csv(path, index=False)
     monkeypatch.setenv("LAUTERNREACH_DATA_PATH", str(path))
-    loaded = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
+    loaded = load_data()
     assert len(loaded) == len(source)
     assert loaded["cell_id"].tolist() == source.sort_values(
         ["date", "hour", "cell_id"]
