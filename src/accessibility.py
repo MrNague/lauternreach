@@ -7,7 +7,7 @@ from time import perf_counter
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from scipy.spatial import cKDTree
+#from scipy.spatial
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,44 +25,58 @@ ANALYSIS_DATES = [
 ]
 
 
+
 def build_candidates(
     population: gpd.GeoDataFrame,
     stops: gpd.GeoDataFrame,
 ) -> list:
-    """Ermittelt alle Haltepunkte im definierten Gehbereich."""
+    """Lädt die mittels Dijkstra berechneten Gehentfernungen."""
 
-    population_xy = np.column_stack(
-        [population.geometry.x, population.geometry.y]
+    distances = pd.read_parquet(
+        PROCESSED / "network_distances.parquet"
     )
 
-    stops_xy = np.column_stack(
-        [stops.geometry.x, stops.geometry.y]
+    stop_index = {
+        stop_id: i
+        for i, stop_id in enumerate(stops["stop_id"])
+    }
+
+    distances["stop_index"] = (
+        distances["stop_id"].map(stop_index)
     )
 
-    tree = cKDTree(stops_xy)
+    if distances["stop_index"].isna().any():
+        raise ValueError("Unbekannte Haltestellen-ID.")
 
-    candidates = tree.query_ball_point(
-        population_xy,
-        r=MAX_WALK_DISTANCE_M,
-    )
+    groups = {
+        cell_id: group
+        for cell_id, group in distances.groupby("cell_id")
+    }
 
     results = []
 
-    for i, indices in enumerate(candidates):
-        indices = np.asarray(indices, dtype=int)
+    for cell_id in population["cell_id"]:
 
-        distances = np.linalg.norm(
-            stops_xy[indices] - population_xy[i],
-            axis=1,
-        )
+        group = groups.get(cell_id)
+
+        if group is None:
+            results.append((
+                np.array([], dtype=int),
+                np.array([], dtype=float),
+            ))
+            continue
+
+        indices = group["stop_index"].to_numpy(dtype=int)
 
         walking_times = (
-            distances / WALK_SPEED_M_PER_MIN
+            group["distance_m"].to_numpy(dtype=float)
+            / WALK_SPEED_M_PER_MIN
         )
 
-        results.append(
-            (indices, walking_times)
-        )
+        results.append((indices, walking_times))
+
+    print("\n=== Netzwerkbasierte Kandidaten ===")
+    print(f"Gültige Verbindungen: {len(distances):,}")
 
     return results
 
@@ -242,7 +256,7 @@ def main() -> None:
                             stop_names[stop_index]
                             if available else None
                         ),
-                        "distance_method": "Luftlinie",
+                        "distance_method": "Fußwegenetz (Dijkstra)",
                     }
                 )
 
