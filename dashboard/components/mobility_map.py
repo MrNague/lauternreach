@@ -51,7 +51,9 @@ def _add_legend(map_object: folium.Map) -> None:
     map_object.get_root().html.add_child(folium.Element(legend))
 
 
-def create_mobility_map(data: pd.DataFrame, height: int = 540) -> folium.Map:
+def create_mobility_map(
+    data: pd.DataFrame, height: int = 540, synthetic: bool = True
+) -> folium.Map:
     """Erzeugt eine interaktive Karte für einen Tag und einen Zeitpunkt."""
     map_object = folium.Map(
         location=CENTER,
@@ -66,9 +68,10 @@ def create_mobility_map(data: pd.DataFrame, height: int = 540) -> folium.Map:
         waiting = _display_minutes(row["waiting_time_min"])
         access = _display_minutes(row["access_time_min"])
         population_label = f"{int(row['population']):,}".replace(",", ".")
+        cell_title = "Synthetische Zelle" if synthetic else "Bevölkerungszelle"
         popup_html = f"""
         <div style="font-family:Arial,sans-serif; min-width:190px; color:#172b4d">
-          <strong>Synthetische Zelle {row['cell_id']}</strong><br>
+          <strong>{cell_title} {row['cell_id']}</strong><br>
           Einwohner: {population_label}<br>
           Uhrzeit: {int(row['hour']):02d}:00 Uhr<br>
           Gehzeit: {_display_minutes(row['walking_time_min'])}<br>
@@ -107,9 +110,10 @@ def render_mobility_map(
     threshold: int,
     map_key: str,
     height: int = 540,
+    synthetic: bool = True,
 ) -> None:
-    """Rendert die Karte und erläutert die Bedeutung der Testpunkte."""
-    map_object = create_mobility_map(data, height=height)
+    """Rendert die Karte und erläutert die Bedeutung der dargestellten Zellen."""
+    map_object = create_mobility_map(data, height=height, synthetic=synthetic)
     st_folium(
         map_object,
         width=None,
@@ -121,5 +125,5 @@ def render_mobility_map(
         f"Kartenfarben: grün bis 15, gelb bis 25, orange bis 40 und rot über 40 Minuten. "
         f"Der aktuell gewählte KPI-Grenzwert beträgt {threshold} Minuten. "
         "Dunkelgrau = kein Angebot · Hellgrau = fehlende Daten. "
-        "Alle dargestellten Zellpunkte sind synthetisch."
+        + ("Alle dargestellten Zellpunkte sind synthetisch." if synthetic else "Dargestellt sind die Zellkoordinaten der geladenen CSV-Datei.")
     )
