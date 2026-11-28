@@ -55,8 +55,14 @@ def apply_styles() -> None:
             max-width: 1780px;
             padding: 1.4rem clamp(1.2rem, 3vw, 3.4rem) 2.4rem;
           }
-          h1, h2, h3, h4 {
-            color: var(--lr-ink);
+          h1, h2, h3, h4,
+          .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4,
+          [data-testid="stMarkdownContainer"] h1,
+          [data-testid="stMarkdownContainer"] h2,
+          [data-testid="stMarkdownContainer"] h3,
+          [data-testid="stMarkdownContainer"] h4 {
+            color: var(--lr-ink) !important;
+            opacity: 1 !important;
             letter-spacing: -0.025em;
           }
           h1 {font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 780;}
@@ -77,7 +83,15 @@ def apply_styles() -> None:
           .lr-brand h1 {
             color: var(--lr-ink); margin: 0; line-height: 1.05;
           }
-          .lr-brand p {color: var(--lr-muted); margin: .45rem 0 0; font-size: 1rem;}
+          .lr-brand-slogan {
+            color: var(--lr-ink); margin: .55rem 0 .1rem;
+            font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 780;
+            line-height: 1.2;
+          }
+          .lr-brand-promise {
+            color: var(--lr-muted); margin: .25rem 0 0; font-size: 1rem;
+            line-height: 1.5; max-width: 760px;
+          }
           .lr-location {
             color: var(--lr-muted); font-weight: 700; font-size: .78rem;
             letter-spacing: .1em; text-align: right; white-space: nowrap;
@@ -108,8 +122,22 @@ def apply_styles() -> None:
             line-height: 1.5; max-width: 940px;
           }
           .lr-hero-note {
-            color: #C9DCE9; font-size: .86rem; margin-top: .9rem;
-            max-width: 1000px; line-height: 1.5;
+            color: #D8E6EF; font-size: .9rem; margin-top: .9rem;
+            max-width: 1000px; line-height: 1.55;
+          }
+          .lr-hero-bar {
+            display: flex; width: 100%; height: 13px; overflow: hidden;
+            border-radius: 999px; margin-top: 1.15rem; background: #354F62;
+          }
+          .lr-hero-bar-reachable {background: #53A895;}
+          .lr-hero-bar-affected {background: #E17B6D;}
+          .lr-hero-bar-labels {
+            display: flex; justify-content: space-between; flex-wrap: wrap;
+            gap: .45rem; color: #FFFFFF; font-size: .82rem; margin-top: .5rem;
+          }
+          .lr-journey-caption {
+            color: var(--lr-muted); font-size: .83rem; font-weight: 650;
+            margin: .1rem 0 .45rem; letter-spacing: .01em;
           }
           [data-testid="stMetric"] {
             background: #FFFFFF; border: 1px solid var(--lr-line);
@@ -161,7 +189,8 @@ def render_header(method_label: str) -> None:
           <div>
             <div class="lr-eyebrow">Mobilität in Kaiserslautern</div>
             <h1>LauternReach</h1>
-            <p>Mobilitätslücken erkennen. Auswirkungen verstehen. Verbesserungen prüfen.</p>
+            <p class="lr-brand-slogan">Abends noch zum Bus?</p>
+            <p class="lr-brand-promise">Wir zeigen, wo es schwierig wird – und was helfen könnte.</p>
           </div>
           <div class="lr-location">
             KAISERSLAUTERN<br>
@@ -230,10 +259,14 @@ def render_overview(data, synthetic: bool, method_description: str) -> None:
         "deshalb werden keine Flächenumrisse geschätzt."
     )
 
-    st.markdown("### Wie verändert sich die Erreichbarkeit im Tagesverlauf?")
     hourly = get_hourly_metrics(data, "2026-11-27", 25)
     render_charts(
-        hourly, transitions, after_dark=True, synthetic=synthetic, threshold=25
+        hourly,
+        transitions,
+        after_dark=True,
+        synthetic=synthetic,
+        threshold=25,
+        overview=True,
     )
 
     st.markdown("### Was bedeutet das im Alltag?")
@@ -307,6 +340,10 @@ def main() -> None:
         "03 · Verbesserungen",
         "04 · Methodik & Daten",
     ]
+    st.markdown(
+        '<div class="lr-journey-caption">Verstehen → Orte entdecken → Verbesserungen prüfen → Ergebnisse nachvollziehen</div>',
+        unsafe_allow_html=True,
+    )
     selected_section = st.radio(
         "Bereiche",
         sections,
