@@ -115,3 +115,14 @@ Die Karten werden mit einem PyDeck-\`ScatterplotLayer\` je Karte gerendert. Das 
 Der validierte Haupt-DataFrame wird pro Prozess als read-only Ressource zwischengespeichert. Dateipfad, Änderungszeit und Dateigröße bilden den Cache-Schlüssel, damit ein aktualisierter Datenstand einen neuen Cache-Eintrag erhält. Stundenreihen werden separat nach Datendatei, Datum und Zeitlimit gecacht. Atlas- und Mobility-Lab-Interaktionen laufen in Streamlit-Fragments und lösen keine vollständige App-Ausführung aus.
 
 **Wichtig:** Der gemeinsam genutzte Haupt-DataFrame ist read-only. Bei Änderungen sind explizite Kopien zu erstellen.
+
+
+## Performance-Architektur
+
+Für Streamlit Community Cloud liegt \`dashboard/requirements.txt\` direkt neben dem Entry-Point \`dashboard/app.py\`. Community Cloud prüft zuerst das Verzeichnis des Entry-Points und erst danach den Repository-Root; dadurch bleibt der Dashboard-Dependency-Satz schlank, ohne \`pyproject.toml\` oder \`uv.lock\` des gemeinsamen Projekts zu ändern.
+
+Die Karten verwenden je Ansicht einen PyDeck-\`ScatterplotLayer\` statt tausender einzelner Folium-/Leaflet-Markerobjekte. Tooltips zeigen die Details erst beim Überfahren einer Wohngebietszelle. Die Karten behalten ihre echten Koordinaten, die vereinbarten Farben und identische Vergleichsausschnitte.
+
+Der validierte Haupt-DataFrame wird pro App-Prozess als read-only Ressource zwischengespeichert. Dateipfad, Änderungszeit und Dateigröße bilden den Cache-Schlüssel, damit ein geänderter Datenbestand einen neuen Cache-Eintrag erhält. Stundenreihen werden separat nach Datendatei, Datum und Zeitlimit gecacht. Atlas- und Mobility-Lab-Widgets laufen innerhalb von Streamlit-Fragments, sodass ihre Interaktionen nicht die vollständige App neu ausführen.
+
+Der gemeinsam genutzte DataFrame muss read-only bleiben. Komponenten, die Daten verändern müssen, erstellen dafür eine explizite Kopie.
