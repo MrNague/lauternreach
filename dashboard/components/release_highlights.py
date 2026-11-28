@@ -90,20 +90,32 @@ def render_release_highlights(
         if total_population else 0.0
     )
 
+    reachable_share = float(evening["accessibility_pct"])
+    affected_count = int(evening["affected_population"])
+    reachable_count = max(0, total_population - affected_count)
     st.markdown(
         f"""
         <section class="lr-hero" aria-label="Zentrale Erkenntnis">
           <div class="lr-hero-kicker">Freitag, 27. November · 23:00 Uhr · Zeitlimit 25 Minuten</div>
           <div class="lr-hero-headline">Rund jeder Fünfte.</div>
-          <div class="lr-hero-number">{_format_count(int(evening["affected_population"]))}</div>
+          <div class="lr-hero-number">{_format_count(affected_count)}</div>
           <div class="lr-hero-copy">
-            Einwohner können nach unserem Modell am späten Freitagabend
-            keine passende Busabfahrt innerhalb von 25 Minuten erreichen.
+            Einwohner erreichen nach unserem Modell am späten Freitagabend
+            keine passende Busabfahrt innerhalb von 25 Minuten.
           </div>
           <div class="lr-hero-note">
-            Das entspricht {affected_share:.1f} % der analysierten Bevölkerung.
-            Gegenüber 12 Uhr sind {_format_count(newly_affected)} Einwohner neu betroffen.
+            Das sind {affected_share:.1f} % der analysierten Bevölkerung.
+            { _format_count(newly_affected) } Einwohner sind seit Mittag neu betroffen.
             Gemeint ist der Weg bis zum Einstieg in den Bus – nicht die gesamte Fahrt bis zum Ziel.
+          </div>
+          <div class="lr-hero-bar" role="img"
+               aria-label="{reachable_share:.1f} Prozent erreichbar, {affected_share:.1f} Prozent nicht erreichbar">
+            <div class="lr-hero-bar-reachable" style="width:{reachable_share:.4f}%"></div>
+            <div class="lr-hero-bar-affected" style="width:{affected_share:.4f}%"></div>
+          </div>
+          <div class="lr-hero-bar-labels">
+            <span>{_format_percent(reachable_share)} · {_format_count(reachable_count)} erreichen einen Bus</span>
+            <span>{_format_percent(affected_share)} · {_format_count(affected_count)} erreichen keinen Bus rechtzeitig</span>
           </div>
         </section>
         """,
