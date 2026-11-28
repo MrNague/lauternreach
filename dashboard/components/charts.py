@@ -85,9 +85,9 @@ def render_charts(
         },
         showlegend=False,
     )
-    for focus_hour, label, annotation_y in (
-        (12, "Mittag", 86),
-        (23, "Später Abend", 68),
+    for focus_hour, label, arrow_offset in (
+        (12, "Mittag", 42),
+        (23, "Später Abend", -42),
     ):
         point = hourly.loc[hourly["hour"] == focus_hour]
         if not point.empty:
@@ -100,13 +100,13 @@ def render_charts(
             )
             line.add_annotation(
                 x=focus_hour,
-                y=annotation_y,
+                y=value,
                 text=f"<b>{label}</b><br>{value:.1f} %",
                 showarrow=True,
                 arrowhead=2,
                 arrowcolor=INK,
                 ax=0,
-                ay=-28 if focus_hour == 12 else 28,
+                ay=arrow_offset,
                 bgcolor="#FFFFFF",
                 bordercolor="#AAB8C5",
                 borderwidth=1,
