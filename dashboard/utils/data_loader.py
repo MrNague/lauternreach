@@ -77,8 +77,8 @@ NUMERIC_COLUMNS = (
     "access_time_min",
     "reference_access_min",
     "after_dark_gap_min",
-    "reference_time",
 )
+OPTIONAL_NUMERIC_COLUMNS = ("reference_time",)
 TIME_COLUMNS = (
     "walking_time_min",
     "waiting_time_min",
@@ -214,12 +214,14 @@ def validate_data(data: pd.DataFrame) -> None:
     if not data["longitude"].between(-180, 180).all():
         raise ValueError("Der Längengrad muss zwischen -180 und 180 liegen (WGS84).")
 
-    for column in NUMERIC_COLUMNS:
+    for column in (*NUMERIC_COLUMNS, *OPTIONAL_NUMERIC_COLUMNS):
+        if column not in data.columns:
+            continue
         values = data[column].dropna().to_numpy(dtype=float)
         if not np.isfinite(values).all():
             raise ValueError(f"{column} darf keine unendlichen Werte enthalten.")
     for column in TIME_COLUMNS:
-        if (data[column].dropna() < 0).any():
+        if column in data.columns and (data[column].dropna() < 0).any():
             raise ValueError(f"{column} darf keine negativen Minutenwerte enthalten.")
 
     if data.duplicated(["cell_id", "date", "hour"]).any():
@@ -366,6 +368,11 @@ def load_data(path: str | Path | None = None) -> pd.DataFrame:
             data[column] = np.nan
         values = data[column].replace(r"^\s*$", pd.NA, regex=True)
         data[column] = pd.to_numeric(values, errors="raise")
+
+    for column in OPTIONAL_NUMERIC_COLUMNS:
+        if column in data.columns:
+            values = data[column].replace(r"^\s*$", pd.NA, regex=True)
+            data[column] = pd.to_numeric(values, errors="raise")
 
     for column in AFTER_DARK_BOOL_COLUMNS:
         if column not in data.columns:
