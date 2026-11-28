@@ -177,9 +177,11 @@ def main() -> None:
             Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
             ausdrücklich nicht als null Minuten interpretiert.
 
-            **Kennzahlen:** Die Erreichbarkeit ist der Anteil der auswertbaren Einwohner
-            mit verfügbarem Angebot und einer Zugangszeit bis zum gewählten Grenzwert.
-            Die Datenabdeckung weist den Anteil mit auswertbarem Status separat aus.
+            **Kennzahlen:** Die Erreichbarkeit ist der Anteil der gesamten analysierten
+            Bevölkerung mit bestätigtem Angebot und einer Zugangszeit bis zum gewählten
+            Grenzwert. Einwohner mit fehlenden Zeitangaben werden weder als erreichbar
+            noch als betroffen gezählt. Die Datenabdeckung weist den Anteil mit
+            auswertbarem Status separat aus.
             Betroffene Einwohner haben eine längere Zugangszeit oder kein verfügbares
             Angebot. Die mittlere Zugangszeit wird bevölkerungsgewichtet und nur für Zellen
             mit verfügbarem Angebot berechnet. Fehlende Messwerte werden nicht als
