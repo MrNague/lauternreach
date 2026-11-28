@@ -80,7 +80,7 @@ def create_mobility_map(
         stop_label = (
             str(stop_name)
             if pd.notna(stop_name) and str(stop_name).strip()
-            else "Keine geeignete Haltestelle im Gehbereich"
+            else "Keine Haltestelle angegeben"
         )
         stop_id_label = (
             f" ({stop_id})" if pd.notna(stop_id) and str(stop_id).strip() else ""
