@@ -49,6 +49,17 @@ def apply_styles() -> None:
           .synthetic-note {border: 1px solid #e6b65c; background: #fff8e8; color: #68460b;
             border-radius: 10px; padding: 12px 16px; margin: 12px 0 20px 0;}
           .section-note {color: #607087; font-size: .92rem; margin-top: -8px;}
+          .after-dark-hero {background: linear-gradient(110deg, #102d4d, #174b70);
+            border-radius: 16px; padding: 26px 30px; margin: 8px 0 22px 0; color: #fff;
+            box-shadow: 0 8px 22px rgba(20, 52, 83, .14);}
+          .after-dark-eyebrow {font-size: .78rem; font-weight: 750; letter-spacing: .11em;
+            color: #d7e8f5; margin-bottom: 5px;}
+          .after-dark-number {font-size: clamp(2.9rem, 6vw, 4.7rem); line-height: 1.05;
+            font-weight: 800; letter-spacing: -.055em; color: #fff;}
+          .after-dark-copy {font-size: 1.2rem; line-height: 1.45; font-weight: 650;
+            max-width: 860px; color: #fff; margin-top: 8px;}
+          .after-dark-foot {font-size: .9rem; line-height: 1.5; color: #d7e8f5;
+            margin-top: 12px; max-width: 860px;}
           div[data-testid="stTabs"] button {font-weight: 600;}
         </style>
         """,
@@ -85,8 +96,9 @@ def main() -> None:
             f"{len(data):,}".replace(",", ".") + " Datensätze · "
             + f"{unique_cells:,}".replace(",", ".") + " Gitterzellen · "
             + f"{residents:,}".replace(",", ".") + " Einwohner · "
-            + f"**{method_label}**. "
-            "Die netzwerkbasierte Analyse folgt als nächste Version."
+            + f"**{method_label}** · planmäßige Abfahrtszeiten. "
+            "Die erste Version nutzt Luftlinienentfernungen; vollständige Fußwegenetzwerke "
+            "sind noch nicht Teil der Analyse."
         )
 
     filters = render_sidebar(data, synthetic=is_synthetic)
@@ -162,21 +174,49 @@ def main() -> None:
                 synthetic=is_synthetic,
             )
         with right:
-            st.markdown(f"### Ausgewählte Zeit · {selected_hour:02d}:00 Uhr")
-            render_mobility_map(
-                selected_data, threshold, map_key="map-selected", height=470,
-                synthetic=is_synthetic,
+            st.markdown(f"### Veränderung bis {selected_hour:02d}:00 Uhr")
+            transition_map_data = selected_data.merge(
+                comparison[["cell_id", "transition_status"]],
+                on="cell_id",
+                how="left",
+                validate="one_to_one",
             )
-        worsened = int(comparison["additional_affected_population"].sum())
-        scenario_label = "im synthetischen Beispielszenario" if is_synthetic else "im geladenen Datensatz"
-        map_note = (
+            render_mobility_map(
+                transition_map_data, threshold, map_key="map-transition", height=470,
+                synthetic=is_synthetic, transition=True,
+            )
+        newly_affected = int(
+            comparison.loc[
+                comparison["transition_status"] == "Neu betroffen", "population"
+            ].sum()
+        )
+        transition_note = (
             "Die Karte zeigt synthetische Zellmittelpunkte, keine amtlichen Gebietsgrenzen."
             if is_synthetic
-            else "Die Karte zeigt die Zellkoordinaten aus der geladenen Datenquelle."
+            else "Die Karte zeigt die Zellkoordinaten der Analysezellen."
         )
         st.info(
-            f"Im Vergleich zur Tagesreferenz sind {scenario_label} "
-            f"**{worsened:,} zusätzliche Einwohner** betroffen. {map_note}"
+            f"Zwischen {reference_hour:02d}:00 und {selected_hour:02d}:00 Uhr wechseln "
+            f"**{newly_affected:,} Einwohner** von erreichbar zu nicht innerhalb von "
+            f"{threshold} Minuten erreichbar. {transition_note}"
+        )
+        status_population = (
+            comparison.groupby("transition_status", observed=True)["population"]
+            .sum()
+            .astype(int)
+            .to_dict()
+        )
+        st.caption(
+            " · ".join(
+                f"{label}: {status_population.get(label, 0):,}".replace(",", ".")
+                for label in (
+                    "Weiterhin erreichbar",
+                    "Neu betroffen",
+                    "Bereits betroffen",
+                    "Verbesserte Erreichbarkeit",
+                )
+            )
+            + " Einwohner nach Übergangskategorie"
         )
     else:
         st.markdown("## Räumliche Erreichbarkeit")
@@ -227,7 +267,11 @@ def main() -> None:
 
             **Angebotsdefinition:** Bei service_available = False gibt es innerhalb des Analysehorizonts von 60 Minuten und des maximalen Gehbereichs keine geeignete Busabfahrt. Fehlende Zugangszeiten (NaN) bleiben unbekannt und werden nicht als 0 Minuten behandelt.
 
-            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die erste Version verwendet Luftlinienentfernungen. Sie bildet noch keine vollständigen Fußwegenetzwerke ab."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
+            **Zeitbasis:** Die Erreichbarkeit wird anhand planmäßiger Abfahrtszeiten bewertet. Tatsächliche Verspätungen oder kurzfristige Betriebsausfälle sind damit nicht abgebildet.
+
+            **After-Dark-Übergänge:** "Neu betroffen" sind Zellen, die um 12:00 Uhr innerhalb von 25 Minuten erreichbar sind und zum Vergleichszeitpunkt nicht mehr. "Verbesserte Erreichbarkeit" kennzeichnet den umgekehrten Wechsel. Nicht eindeutig auswertbare Vergleiche bleiben als fehlende Daten markiert.
+
+            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die erste Version verwendet Luftlinienentfernungen und planmäßige Abfahrtszeiten. Sie bildet noch keine vollständigen Fußwegenetzwerke und keine tatsächlichen Verspätungen ab."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
             """
         )
 
