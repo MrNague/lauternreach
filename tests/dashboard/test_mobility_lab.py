@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from dashboard.components.mobility_lab_map import (
-    create_optimization_map, optimization_map_bounds, optimization_status_color,
+    create_optimization_map, map_data_for_trip_count, optimization_map_bounds,
+    optimization_status_color,
 )
 from dashboard.utils.mobility_lab_data import (
     build_optimization_curve, load_optimization_map,
@@ -141,3 +142,26 @@ def test_before_after_maps_share_bounds_and_never_draw_routes():
     assert "#38A6A0" in after_html
     assert "#C65C4C" in after_html
     assert "L.polyline" not in after_html
+
+
+
+def test_zero_trip_map_reuses_the_original_state_without_simulated_gain():
+    source = map_rows()
+    baseline = map_data_for_trip_count(source, 0).set_index("cell_id")
+
+    assert baseline["reachable_after"].equals(baseline["reachable_before"])
+    assert not baseline["newly_reached"].any()
+    assert baseline.loc["B", "access_after_min"] == baseline.loc["B", "access_before_min"]
+    assert baseline["additional_trips"].eq(0).all()
+
+
+def test_map_data_selection_never_substitutes_another_trip_count():
+    source = map_rows()
+
+    assert map_data_for_trip_count(source, 1)["cell_id"].tolist() == ["A", "B", "C"]
+    assert map_data_for_trip_count(source, 5).empty
+
+
+def test_map_data_rejects_out_of_range_trip_count():
+    with pytest.raises(ValueError, match="zwischen 0 und 10"):
+        map_data_for_trip_count(map_rows(), 11)
