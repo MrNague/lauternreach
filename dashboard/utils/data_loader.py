@@ -132,6 +132,8 @@ def distance_method_label(data: pd.DataFrame) -> str:
         normalized = method.lower().replace("-", "_").replace(" ", "_")
         if any(token in normalized for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle", "airline", "geodesic", "crow_fly")):
             label = "Luftlinienentfernung"
+        elif any(token in normalized for token in ("fußwegenetz", "fusswegenetz", "walking_network", "dijkstra")):
+            label = "Fußwegenetz (Dijkstra)"
         elif any(token in normalized for token in ("network", "netzwerk", "walking_route", "osrm", "routing")):
             label = "Netzwerkbasierte Entfernung"
         elif normalized == "synthetisch":
@@ -144,6 +146,40 @@ def distance_method_label(data: pd.DataFrame) -> str:
     if labels == ["Luftlinienentfernung"]:
         return "Luftlinienentfernung (erste Version)"
     return " / ".join(labels)
+
+
+def distance_method_description(data: pd.DataFrame) -> str:
+    """Erklärt die räumliche Methode, die in den geladenen Daten ausgewiesen ist."""
+    raw_methods = (
+        data["distance_method"].dropna().astype("string").str.strip().str.lower()
+    )
+    normalized_methods = {
+        method.replace("-", "_").replace(" ", "_") for method in raw_methods
+    }
+    if normalized_methods and all(
+        any(token in method for token in ("fußwegenetz", "fusswegenetz", "walking_network", "dijkstra"))
+        for method in normalized_methods
+    ):
+        return (
+            "Die Gehzeiten werden über ein Fußwegenetz (Dijkstra) berechnet. "
+            "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
+            "Verspätungen sind nicht abgebildet."
+        )
+    if normalized_methods and all(
+        any(token in method for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle", "airline", "geodesic", "crow_fly"))
+        for method in normalized_methods
+    ):
+        return (
+            "Die Gehzeiten beruhen auf Luftlinienentfernungen; vollständige "
+            "Fußwegenetzwerke sind in dieser Datenversion nicht enthalten. "
+            "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
+            "Verspätungen sind nicht abgebildet."
+        )
+    return (
+        f"Räumliche Berechnung: {distance_method_label(data)}. "
+        "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
+        "Verspätungen sind nicht abgebildet."
+    )
 
 
 def validate_data(data: pd.DataFrame) -> None:
