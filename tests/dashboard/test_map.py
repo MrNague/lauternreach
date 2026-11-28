@@ -84,3 +84,21 @@ def test_day_and_evening_comparison_maps_use_the_same_geographic_extent():
         return rendered_html.split("fitBounds(", 1)[1].split(");", 1)[0]
 
     assert bounds_configuration(day_html) == bounds_configuration(evening_html)
+
+
+
+def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
+    snapshot = data.loc[
+        (data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)
+    ].copy()
+    snapshot["nearest_stop_id"] = "STOP-42"
+    snapshot["nearest_stop_name"] = "Hauptbahnhof"
+    snapshot["distance_method"] = "straight_line"
+
+    rendered_map = create_mobility_map(snapshot, synthetic=False).get_root().render()
+
+    assert "Hauptbahnhof" in rendered_map
+    assert "STOP-42" in rendered_map
+    assert "straight_line" in rendered_map
+    assert "60-Minuten-Horizont" in rendered_map
