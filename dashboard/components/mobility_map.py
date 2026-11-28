@@ -58,7 +58,8 @@ def create_mobility_map(
     map_object = folium.Map(
         location=CENTER,
         zoom_start=13,
-        tiles="CartoDB positron",
+        # OpenStreetMap's standard tile layer avoids the Carto basemap API-key warning.
+        tiles="OpenStreetMap",
         control_scale=True,
         prefer_canvas=True,
     )
