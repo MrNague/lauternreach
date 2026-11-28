@@ -1,0 +1,84 @@
+"""Wenige, auf die Kernfragen fokussierte Plotly-Diagramme."""
+
+from __future__ import annotations
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+
+def render_charts(hourly: pd.DataFrame, comparison: pd.DataFrame, after_dark: bool) -> None:
+    """Zeigt Tagesverlauf und die synthetischen Zellen mit dem größten Handlungsbedarf."""
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown("### Erreichbarkeit im Tagesverlauf")
+        figure = px.line(
+            hourly,
+            x="hour",
+            y="accessibility_pct",
+            markers=True,
+            labels={"hour": "Uhrzeit", "accessibility_pct": "Erreichbare Bevölkerung (%)"},
+        )
+        figure.update_traces(line={"width": 3}, marker={"size": 7})
+        figure.update_layout(
+            height=330,
+            margin={"l": 8, "r": 12, "t": 20, "b": 8},
+            yaxis={"range": [0, 100], "ticksuffix": "%"},
+            xaxis={"tickmode": "linear", "dtick": 2, "ticksuffix": " Uhr"},
+            showlegend=False,
+        )
+        st.plotly_chart(figure, use_container_width=True)
+
+    with right:
+        st.markdown("### Betroffene Einwohner im Tagesverlauf")
+        figure = px.bar(
+            hourly,
+            x="hour",
+            y="affected_population",
+            labels={"hour": "Uhrzeit", "affected_population": "Betroffene Einwohner"},
+        )
+        figure.update_layout(
+            height=330,
+            margin={"l": 8, "r": 12, "t": 20, "b": 8},
+            xaxis={"tickmode": "linear", "dtick": 2, "ticksuffix": " Uhr"},
+            showlegend=False,
+        )
+        st.plotly_chart(figure, use_container_width=True)
+
+    st.markdown("### Gebiete mit dem größten Handlungsbedarf")
+    if after_dark:
+        priority = comparison.sort_values(
+            ["additional_affected_population", "severity_score"], ascending=False
+        ).head(8)
+    else:
+        priority = comparison.sort_values("severity_score", ascending=False).head(8)
+    priority = priority.loc[priority["severity_score"] > 0].copy()
+
+    if priority.empty:
+        st.success("Für diesen Zeitpunkt gibt es in den Testdaten keine auffälligen Zellen.")
+        return
+
+    priority["cell_label"] = "Zelle " + priority["cell_id"].astype(str)
+    figure = px.bar(
+        priority.sort_values("severity_score"),
+        x="severity_score",
+        y="cell_label",
+        orientation="h",
+        color="service_available",
+        color_discrete_map={True: "#d97732", False: "#343a40"},
+        labels={
+            "severity_score": "Handlungsbedarf (illustrativer Score)",
+            "cell_label": "Synthetische Zelle",
+            "service_available": "Angebot verfügbar",
+        },
+    )
+    figure.update_layout(
+        height=330,
+        margin={"l": 8, "r": 12, "t": 20, "b": 8},
+        legend_title_text="",
+    )
+    st.plotly_chart(figure, use_container_width=True)
+    st.caption(
+        "Der Score dient nur zur Sortierung der synthetischen Beispieldaten; "
+        "er ist keine vom Data-Engineering-Team berechnete Kennzahl."
+    )

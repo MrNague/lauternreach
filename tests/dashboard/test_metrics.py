@@ -1,0 +1,72 @@
+"""Tests für bevölkerungsgewichtete Kennzahlen."""
+
+import pandas as pd
+import pytest
+
+from dashboard.utils.metrics import calculate_kpis, comparison_by_cell, get_hourly_metrics
+from dashboard.utils.data_loader import load_data
+
+
+def test_kpis_use_one_population_count_per_selected_hour():
+    data = load_data()
+    day = data["date"].iloc[0]
+    snapshot = data.loc[(data["date"] == day) & (data["hour"] == 12)]
+    metrics = calculate_kpis(snapshot, 25)
+    assert metrics["total_population"] == int(snapshot["population"].sum())
+    assert metrics["known_population"] <= metrics["total_population"]
+    assert 0 <= metrics["accessibility_pct"] <= 100
+
+
+def test_unavailable_service_counts_as_affected_but_not_in_mean_access_time():
+    snapshot = pd.DataFrame(
+        {
+            "cell_id": ["A", "B"],
+            "population": [100, 300],
+            "service_available": [True, False],
+            "access_time_min": [10.0, float("nan")],
+        }
+    )
+    metrics = calculate_kpis(snapshot, 25)
+    assert metrics["affected_population"] == 300
+    assert metrics["accessibility_pct"] == 25.0
+    assert metrics["weighted_mean_access_min"] == 10.0
+
+
+def test_missing_access_data_is_not_treated_as_no_service():
+    snapshot = pd.DataFrame(
+        {
+            "cell_id": ["A", "B"],
+            "population": [100, 300],
+            "service_available": [True, True],
+            "access_time_min": [10.0, float("nan")],
+        }
+    )
+    metrics = calculate_kpis(snapshot, 25)
+    assert metrics["known_population"] == 100
+    assert metrics["missing_population"] == 300
+    assert metrics["affected_population"] == 0
+
+
+def test_comparison_and_hourly_series_are_available():
+    data = load_data()
+    day = data["date"].iloc[0]
+    baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)]
+    night = data.loc[(data["date"] == day) & (data["hour"] == 23)]
+    comparison = comparison_by_cell(baseline, night, 25)
+    hourly = get_hourly_metrics(data, day, 25)
+    assert len(comparison) == baseline["cell_id"].nunique()
+    assert 23 in hourly["hour"].tolist()
+    assert comparison["additional_affected_population"].sum() >= 0
+
+
+def test_duplicate_snapshot_cell_is_rejected():
+    snapshot = pd.DataFrame(
+        {
+            "cell_id": ["A", "A"],
+            "population": [100, 100],
+            "service_available": [True, True],
+            "access_time_min": [10.0, 11.0],
+        }
+    )
+    with pytest.raises(ValueError, match="mehrfach"):
+        calculate_kpis(snapshot, 25)
