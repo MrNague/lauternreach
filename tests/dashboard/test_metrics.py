@@ -45,6 +45,7 @@ def test_missing_access_data_is_not_treated_as_no_service():
     assert metrics["known_population"] == 100
     assert metrics["missing_population"] == 300
     assert metrics["affected_population"] == 0
+    assert metrics["accessibility_pct"] == 25.0
 
 
 def test_comparison_and_hourly_series_are_available():
