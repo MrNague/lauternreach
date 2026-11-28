@@ -1,17 +1,17 @@
-"""Streamlit-Dashboard für LauternReach – Day & After Dark."""
+"""Präsentationsreifes Streamlit-Dashboard für LauternReach."""
 
 from __future__ import annotations
 
-from datetime import date
+import html
 
 import streamlit as st
 
 from dashboard.components.charts import render_charts
-from dashboard.components.kpi_cards import render_kpi_cards
+from dashboard.components.methodology import render_methodology
+from dashboard.components.mobility_atlas import render_mobility_atlas
+from dashboard.components.mobility_lab import render_mobility_lab
 from dashboard.components.mobility_map import render_mobility_map
 from dashboard.components.release_highlights import render_release_highlights
-from dashboard.components.sidebar import render_sidebar
-from dashboard.components.story_insight import render_everyday_explanation, render_story_insight
 from dashboard.utils.data_loader import (
     distance_method_description,
     distance_method_label,
@@ -19,285 +19,275 @@ from dashboard.utils.data_loader import (
     load_data,
     resolve_data_path,
 )
-from dashboard.utils.metrics import calculate_kpis, comparison_by_cell, get_hourly_metrics
+from dashboard.utils.metrics import get_hourly_metrics
 
 
 st.set_page_config(
-    page_title="LauternReach | Day & After Dark",
-    page_icon="🚌",
+    page_title="LauternReach | Mobilität darf nicht mit dem Tag enden",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
 @st.cache_data(show_spinner=False)
-def get_dashboard_data(data_path: str | None):
-    """Lädt und validiert die konfigurierte CSV-Datei oder die synthetischen Testdaten."""
+def get_dashboard_data(data_path: str):
+    """Lädt und validiert die vom Data-Engineering-Team bereitgestellten Ergebnisse."""
     return load_data(data_path)
 
 
 def apply_styles() -> None:
-    """Wendet die zurückhaltende, projektortaugliche Gestaltung an."""
+    """Setzt die ruhige, kontrastreiche visuelle Identität von LauternReach."""
     st.markdown(
         """
         <style>
-          .block-container {padding-top: 1.6rem; padding-bottom: 2rem; max-width: 1500px;}
-          h1, h2, h3 {color: #172b4d; letter-spacing: -0.025em;}
-          [data-testid="stMetric"] {background: #ffffff; border: 1px solid #dfe6ef;
-            border-radius: 12px; padding: 16px 18px; min-height: 132px;}
-          [data-testid="stMetricLabel"] p {color: #52647a; font-size: .88rem;}
-          [data-testid="stMetricValue"] {color: #123b68; font-size: 1.8rem;}
-          .synthetic-note {border: 1px solid #e6b65c; background: #fff8e8; color: #68460b;
-            border-radius: 10px; padding: 12px 16px; margin: 12px 0 20px 0;}
-          .section-note {color: #607087; font-size: .92rem; margin-top: -8px;}
-          .after-dark-hero {background: linear-gradient(110deg, #102d4d, #174b70);
-            border-radius: 16px; padding: 26px 30px; margin: 8px 0 22px 0; color: #fff;
-            box-shadow: 0 8px 22px rgba(20, 52, 83, .14);}
-          .after-dark-eyebrow {font-size: .78rem; font-weight: 750; letter-spacing: .11em;
-            color: #d7e8f5; margin-bottom: 5px;}
-          .after-dark-number {font-size: clamp(2.9rem, 6vw, 4.7rem); line-height: 1.05;
-            font-weight: 800; letter-spacing: -.055em; color: #fff;}
-          .after-dark-copy {font-size: 1.2rem; line-height: 1.45; font-weight: 650;
-            max-width: 860px; color: #fff; margin-top: 8px;}
-          .after-dark-foot {font-size: .9rem; line-height: 1.5; color: #d7e8f5;
-            margin-top: 12px; max-width: 860px;}
-          .data-attribution {border-top: 1px solid #dfe6ef; margin-top: 1.6rem;
-            padding-top: .9rem; color: #68778a; font-size: .78rem; line-height: 1.55;}
-          .data-attribution p {margin: 0 0 .25rem 0;}
-          div[data-testid="stTabs"] button {font-weight: 600;}
+          :root {
+            --lr-ink: #102B40;
+            --lr-blue: #286C9F;
+            --lr-green: #398778;
+            --lr-amber: #D9AA53;
+            --lr-red: #C65C4C;
+            --lr-bg: #F1F5F9;
+            --lr-muted: #526579;
+            --lr-line: #D8E1E9;
+          }
+          .stApp {background: var(--lr-bg);}
+          .block-container {
+            max-width: 1780px;
+            padding: 1.4rem clamp(1.2rem, 3vw, 3.4rem) 2.4rem;
+          }
+          h1, h2, h3, h4,
+          .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4,
+          [data-testid="stMarkdownContainer"] h1,
+          [data-testid="stMarkdownContainer"] h2,
+          [data-testid="stMarkdownContainer"] h3,
+          [data-testid="stMarkdownContainer"] h4 {
+            color: var(--lr-ink) !important;
+            opacity: 1 !important;
+            letter-spacing: -0.025em;
+          }
+          h1 {font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 780;}
+          h2 {font-size: clamp(1.45rem, 2.2vw, 2rem); font-weight: 730;}
+          h3 {font-size: 1.16rem; font-weight: 700;}
+          p, li, label, .stCaption,
+          [data-testid="stCaptionContainer"],
+          [data-testid="stCaptionContainer"] p {
+            color: var(--lr-muted) !important;
+            line-height: 1.55;
+            opacity: 1 !important;
+          }
+          .stMarkdown p {color: var(--lr-ink);}
+          .lr-brand {
+            display: flex; justify-content: space-between; align-items: flex-end;
+            gap: 1rem; padding: .35rem 0 1.1rem;
+          }
+          .lr-eyebrow {
+            color: var(--lr-blue); font-size: .76rem; font-weight: 800;
+            letter-spacing: .13em; text-transform: uppercase; margin-bottom: .35rem;
+          }
+          .lr-brand h1 {
+            color: var(--lr-ink); margin: 0; line-height: 1.05;
+          }
+          .lr-brand-slogan {
+            color: var(--lr-ink); margin: .55rem 0 .1rem;
+            font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 780;
+            line-height: 1.2;
+          }
+          .lr-brand-promise {
+            color: var(--lr-muted); margin: .25rem 0 0; font-size: 1rem;
+            line-height: 1.5; max-width: 760px;
+          }
+          .lr-location {
+            color: var(--lr-muted); font-weight: 700; font-size: .78rem;
+            letter-spacing: .1em; text-align: right; white-space: nowrap;
+          }
+          .lr-section-intro {
+            color: var(--lr-muted); font-size: 1rem; margin: -.35rem 0 1.2rem;
+            max-width: 940px;
+          }
+          .lr-hero {
+            background: var(--lr-ink); color: #fff; padding: clamp(1.5rem, 3vw, 2.5rem);
+            border-radius: 18px; margin: .65rem 0 1.25rem;
+          }
+          .lr-hero-kicker {
+            font-size: .76rem; font-weight: 800; letter-spacing: .12em;
+            color: #C9DCE9; text-transform: uppercase; margin-bottom: .75rem;
+          }
+          .lr-hero-headline {
+            color: #fff; font-size: clamp(1.7rem, 3vw, 2.55rem);
+            font-weight: 780; line-height: 1.05; letter-spacing: -.035em;
+          }
+          .lr-hero-number {
+            color: #fff; font-size: clamp(3.2rem, 7vw, 5.5rem);
+            font-weight: 820; line-height: 1; letter-spacing: -.06em;
+            margin: .55rem 0;
+          }
+          .lr-hero-copy {
+            color: #F3F7FA; font-size: clamp(1rem, 1.45vw, 1.2rem);
+            line-height: 1.5; max-width: 940px;
+          }
+          .lr-hero-note {
+            color: #D8E6EF; font-size: .9rem; margin-top: .9rem;
+            max-width: 1000px; line-height: 1.55;
+          }
+          .lr-hero-bar {
+            display: flex; width: 100%; height: 13px; overflow: hidden;
+            border-radius: 999px; margin-top: 1.15rem; background: #354F62;
+          }
+          .lr-hero-bar-reachable {background: #53A895;}
+          .lr-hero-bar-affected {background: #E17B6D;}
+          .lr-hero-bar-unknown {background: #AAB8C5;}
+          .lr-hero-bar-labels {
+            display: flex; justify-content: space-between; flex-wrap: wrap;
+            gap: .45rem; color: #FFFFFF; font-size: .82rem; margin-top: .5rem;
+          }
+          .lr-journey-caption {
+            color: var(--lr-muted); font-size: .83rem; font-weight: 650;
+            margin: .1rem 0 .45rem; letter-spacing: .01em;
+          }
+          [data-testid="stMetric"] {
+            background: #FFFFFF; border: 1px solid var(--lr-line);
+            border-radius: 14px; padding: 1rem 1.1rem; min-height: 124px;
+          }
+          [data-testid="stMetricLabel"] p {
+            color: var(--lr-muted); font-weight: 650; font-size: .88rem;
+          }
+          [data-testid="stMetricValue"] {
+            color: var(--lr-ink); font-size: clamp(1.5rem, 2.2vw, 2rem);
+            font-weight: 760;
+          }
+          [data-testid="stMetricDelta"] {font-size: .8rem;}
+          div[role="radiogroup"] {
+            gap: .45rem; background: #E5ECF2; padding: .35rem;
+            border: 1px solid var(--lr-line); border-radius: 12px;
+          }
+          div[role="radiogroup"] label {
+            border-radius: 8px; padding: .45rem .8rem;
+          }
+          div[data-testid="stExpander"] {
+            background: #FFFFFF; border: 1px solid var(--lr-line);
+            border-radius: 12px;
+          }
+          .lr-footnote {
+            color: var(--lr-muted); font-size: .82rem; line-height: 1.55;
+          }
+          .data-attribution {
+            border-top: 1px solid var(--lr-line); margin-top: 2rem;
+            padding-top: 1rem; color: var(--lr-muted); font-size: .78rem;
+            line-height: 1.55;
+          }
+          .data-attribution p {margin: 0 0 .25rem;}
+          @media (max-width: 760px) {
+            .lr-brand {align-items: flex-start; flex-direction: column;}
+            .lr-location {text-align: left;}
+          }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def main() -> None:
-    apply_styles()
+def render_header(method_label: str) -> None:
+    """Zeigt Produktname und den tatsächlich geladenen Berechnungsansatz."""
+    st.markdown(
+        f"""
+        <div class="lr-brand">
+          <div>
+            <div class="lr-eyebrow">Mobilität in Kaiserslautern</div>
+            <h1>LauternReach</h1>
+            <p class="lr-brand-slogan">Mobilität darf nicht mit dem Tag enden.</p>
+            <p class="lr-brand-promise">Wir zeigen, wo der Weg zum Bus abends schwieriger wird – und was helfen könnte.</p>
+          </div>
+          <div class="lr-location">
+            KAISERSLAUTERN<br>
+            <span style="font-weight:500;letter-spacing:0">Berechnung: {html.escape(method_label)}</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.title("LauternReach")
-    st.subheader("Wie gut ist Kaiserslautern erreichbar – auch nach 20 Uhr?")
-    data_path = resolve_data_path()
-    try:
-        data = get_dashboard_data(str(data_path))
-        is_synthetic = is_synthetic_dataset(data, data_path)
-    except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
-        st.error(f"Die Analysedaten konnten nicht geladen oder validiert werden: {exc}")
-        st.stop()
 
-    method_label = distance_method_label(data)
-    method_description = distance_method_description(data)
-    if is_synthetic:
-        st.markdown(
-            '<div class="synthetic-note"><strong>⚠ SYNTHETISCHE TESTDATEN</strong> · '
-            "Die echte Parquet-Analyse wurde nicht gefunden. Diese Demo verwendet "
-            "ausschließlich künstlich erzeugte Entwicklungsdaten.</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        unique_cells = data["cell_id"].nunique()
-        residents = int(data.groupby("cell_id", observed=True)["population"].first().sum())
-        after_dark_flags_loaded = all(
-            column in data.columns
-            for column in (
-                "newly_affected",
-                "already_affected",
-                "improved",
-                "remains_accessible",
-            )
-        )
-        after_dark_source_note = (
-            " · Zellbezogene After-Dark-Übergänge geladen"
-            if after_dark_flags_loaded
-            else " · Berechneter Tagesvergleich (Fallback-Datenquelle)"
-        )
-        st.info(
-            f"**Echte Analysedaten** · 27.–29. November 2026 · "
-            f"{len(data):,}".replace(",", ".") + " Datensätze · "
-            + f"{unique_cells:,}".replace(",", ".") + " Gitterzellen · "
-            + f"{residents:,}".replace(",", ".") + " Einwohner · "
-            + f"**{method_label}** · planmäßige Abfahrtszeiten"
-            + after_dark_source_note
-            + ". " + method_description
-        )
+def render_overview(data, synthetic: bool, method_description: str) -> None:
+    """Erzählt die zentrale Freitagsgeschichte und zeigt den Kartenvergleich zuerst."""
+    st.markdown("## Gleicher Wohnort. Andere Uhrzeit.")
+    st.markdown(
+        '<p class="lr-section-intro">Was sich für Menschen in Kaiserslautern verändert, '
+        'wenn es später wird und weniger passende Busabfahrten erreichbar sind.</p>',
+        unsafe_allow_html=True,
+    )
 
-    filters = render_sidebar(data, synthetic=is_synthetic)
-    render_release_highlights(data, synthetic=is_synthetic)
-    selected_day = filters["date"]
-    selected_day_display = date.fromisoformat(selected_day).strftime("%d.%m.%Y")
-    selected_hour = filters["hour"]
-    threshold = filters["threshold"]
-    selected_mode = filters["mode"]
+    highlights = render_release_highlights(data, synthetic=synthetic)
+    if highlights is None:
+        st.warning(
+            "Die zentrale Geschichte ist nicht vollständig verfügbar. "
+            "Für Freitag 12 und 23 Uhr sowie Sonntag 8 Uhr fehlen benötigte Daten."
+        )
+        return
 
-    selected_data = data.loc[
-        (data["date"] == selected_day) & (data["hour"] == selected_hour)
+    friday_noon = data.loc[
+        (data["date"].astype(str) == "2026-11-27") & (data["hour"] == 12)
     ].copy()
-    available_hours = sorted(data.loc[data["date"] == selected_day, "hour"].unique())
-    reference_hour = min(available_hours, key=lambda hour: abs(int(hour) - 12))
-    reference_data = data.loc[
-        (data["date"] == selected_day) & (data["hour"] == reference_hour)
+    friday_night = data.loc[
+        (data["date"].astype(str) == "2026-11-27") & (data["hour"] == 23)
     ].copy()
-
-    if selected_data.empty or reference_data.empty:
-        st.error("Für die gewählte Kombination aus Tag und Uhrzeit liegen keine Daten vor.")
-        st.stop()
-
-    try:
-        kpis = calculate_kpis(selected_data, threshold)
-        reference_kpis = calculate_kpis(reference_data, threshold)
-        comparison = comparison_by_cell(reference_data, selected_data, threshold)
-    except ValueError as exc:
-        st.error(f"Die ausgewählten Zeitpunkte lassen sich nicht sicher vergleichen: {exc}")
-        st.stop()
-
-    kpis["additional_affected_population"] = int(
-        comparison["additional_affected_population"].sum()
+    transitions = highlights["friday_transitions"]
+    night_transition_map = friday_night.merge(
+        transitions[["cell_id", "transition_status"]],
+        on="cell_id",
+        how="left",
+        validate="one_to_one",
     )
 
-    render_story_insight(
-        current=kpis,
-        reference=reference_kpis,
-        selected_hour=selected_hour,
-        reference_hour=reference_hour,
-        threshold=threshold,
-        after_dark=selected_mode == "Day & After Dark",
-        synthetic=is_synthetic,
+    st.markdown("### Wo verändert sich der Zugang zum Bus?")
+    st.markdown(
+        '<p class="lr-section-intro">Dieselbe Stadt, dieselben Wohngebiete: '
+        'links der Freitagmittag, rechts die Veränderung bis 23 Uhr.</p>',
+        unsafe_allow_html=True,
     )
-    render_everyday_explanation(
-        current=kpis,
-        reference=reference_kpis,
-        selected_hour=selected_hour,
-        reference_hour=reference_hour,
-        threshold=threshold,
-        after_dark=selected_mode == "Day & After Dark",
-        synthetic=is_synthetic,
-    )
-    render_kpi_cards(kpis, reference_kpis, threshold)
-
-    if selected_mode == "Day & After Dark":
-        st.markdown("## Tages- und Abendvergleich")
-        comparison_label = (
-            "gleiche synthetische Bevölkerungszellen"
-            if is_synthetic
-            else "gleiche Bevölkerungszellen aus der geladenen Datenquelle"
-        )
-        st.markdown(
-            f'<p class="section-note">Referenz {reference_hour:02d}:00 Uhr im Vergleich '
-            f'zu {selected_hour:02d}:00 Uhr · {comparison_label}</p>',
-            unsafe_allow_html=True,
-        )
-        left, right = st.columns(2, gap="large")
-        with left:
-            st.markdown(f"### Tagesreferenz · {reference_hour:02d}:00 Uhr")
-            render_mobility_map(
-                reference_data, threshold, map_key="map-day", height=470,
-                synthetic=is_synthetic,
-            )
-        with right:
-            st.markdown(f"### Veränderung bis {selected_hour:02d}:00 Uhr")
-            transition_map_data = selected_data.merge(
-                comparison[["cell_id", "transition_status"]],
-                on="cell_id",
-                how="left",
-                validate="one_to_one",
-            )
-            render_mobility_map(
-                transition_map_data, threshold, map_key="map-transition", height=470,
-                synthetic=is_synthetic, transition=True,
-            )
-        newly_affected = int(
-            comparison.loc[
-                comparison["transition_status"] == "Neu betroffen", "population"
-            ].sum()
-        )
-        transition_note = (
-            "Die Karte zeigt synthetische Zellmittelpunkte, keine amtlichen Gebietsgrenzen."
-            if is_synthetic
-            else "Die Karte zeigt die Zellkoordinaten der Analysezellen."
-        )
-        st.info(
-            f"Zwischen {reference_hour:02d}:00 und {selected_hour:02d}:00 Uhr wechseln "
-            f"**{newly_affected:,} Einwohner** von erreichbar zu nicht innerhalb von "
-            f"{threshold} Minuten erreichbar. {transition_note}"
-        )
-        status_population = (
-            comparison.groupby("transition_status", observed=True)["population"]
-            .sum()
-            .astype(int)
-            .to_dict()
-        )
-        st.caption(
-            " · ".join(
-                f"{label}: {status_population.get(label, 0):,}".replace(",", ".")
-                for label in (
-                    "Weiterhin erreichbar",
-                    "Neu betroffen",
-                    "Bereits betroffen",
-                    "Verbesserte Erreichbarkeit",
-                )
-            )
-            + " Einwohner nach Übergangskategorie"
-        )
-    else:
-        st.markdown("## Räumliche Erreichbarkeit")
-        st.markdown(
-            f'<p class="section-note">Erreichbarkeit am {selected_day_display} um '
-            f'{selected_hour:02d}:00 Uhr</p>',
-            unsafe_allow_html=True,
-        )
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown("#### 12:00 Uhr · Am Tag")
         render_mobility_map(
-            selected_data, threshold, map_key="map-main", height=560,
-            synthetic=is_synthetic,
+            friday_noon, 25, map_key="overview-noon", height=510,
+            synthetic=synthetic,
         )
-
-    st.markdown("## Entwicklung im Tagesverlauf")
-    hourly = get_hourly_metrics(data, selected_day, threshold)
-    render_charts(
-        hourly, comparison, selected_mode == "Day & After Dark",
-        synthetic=is_synthetic,
-        threshold=threshold,
-    )
-
-    with st.expander("Methodik und Datengrundlage"):
-        st.markdown(
-            f"""
-            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. {method_description}"}
-
-            **Zugangszeit:** Gehzeit plus Wartezeit bis zu einem geeigneten Abfahrtsangebot.
-            Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
-            ausdrücklich nicht als null Minuten interpretiert.
-
-            **Kennzahlen:** Die Erreichbarkeit ist der Anteil der gesamten analysierten
-            Bevölkerung mit bestätigtem Angebot und einer Zugangszeit bis zum gewählten
-            Grenzwert. Einwohner mit fehlenden Zeitangaben werden weder als erreichbar
-            noch als betroffen gezählt. Die Datenabdeckung weist den Anteil mit
-            auswertbarem Status separat aus.
-            Betroffene Einwohner haben eine längere Zugangszeit oder kein verfügbares
-            Angebot. Die mittlere Zugangszeit wird bevölkerungsgewichtet und nur für Zellen
-            mit verfügbarem Angebot berechnet. Fehlende Messwerte werden nicht als
-            fehlendes Angebot umgedeutet.
-
-            **Tagesreferenz:** {reference_hour:02d}:00 Uhr (bei den finalen Analysedaten exakt 12:00 Uhr desselben Tages). Der After-Dark-Effekt vergleicht die
-            ausgewählte Uhrzeit mit dieser Referenz, ohne Einwohner über Stunden hinweg
-            mehrfach zu zählen.
-
-            **Grenzwerte:** 15, 25 und 40 Minuten sind illustrative Analyseparameter,
-            keine offiziellen Mobilitätsstandards. Die Karte verwendet dieselben
-            Kategorien als Orientierung.
-
-            **Angebotsdefinition:** Bei service_available = False gibt es innerhalb des Analysehorizonts von 60 Minuten und des maximalen Gehbereichs keine geeignete Busabfahrt. Fehlende Zugangszeiten (NaN) bleiben unbekannt und werden nicht als 0 Minuten behandelt.
-
-            **Zeitbasis:** Die Erreichbarkeit wird anhand planmäßiger Abfahrtszeiten bewertet. Tatsächliche Verspätungen oder kurzfristige Betriebsausfälle sind damit nicht abgebildet.
-
-            **After-Dark-Übergänge:** "Neu betroffen" sind Zellen, die um 12:00 Uhr innerhalb von 25 Minuten erreichbar sind und zum Vergleichszeitpunkt nicht mehr. "Verbesserte Erreichbarkeit" kennzeichnet den umgekehrten Wechsel. Nicht eindeutig auswertbare Vergleiche bleiben als fehlende Daten markiert.
-
-            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die Analyse basiert auf den in den Quelldaten ausgewiesenen räumlichen Verfahren und planmäßigen Abfahrtszeiten. Tatsächliche Verspätungen oder kurzfristige Betriebsausfälle sind nicht abgebildet."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
-            """
+    with right:
+        st.markdown("#### 23:00 Uhr · Was sich verändert")
+        render_mobility_map(
+            night_transition_map, 25, map_key="overview-night", height=510,
+            synthetic=synthetic, transition=True,
         )
 
     st.caption(
-        "LauternReach · Hackathon 42 Kaiserslautern · " + ("synthetische Entwicklungsdaten" if is_synthetic else f"{method_label} · Datenstand 27.–29.11.2026")
+        "Die Punkte markieren die Mittelpunkte der 100-Meter-Auswertungsgebiete. "
+        "Exakte Gebietsgrenzen sind in der geladenen Datendatei nicht enthalten; "
+        "deshalb werden keine Flächenumrisse geschätzt."
     )
 
+    hourly = get_hourly_metrics(data, "2026-11-27", 25)
+    render_charts(
+        hourly,
+        transitions,
+        after_dark=True,
+        synthetic=synthetic,
+        threshold=25,
+        overview=True,
+    )
+
+    st.markdown("### Was bedeutet das im Alltag?")
+    st.write(
+        "Das Modell betrachtet den Weg von einem Wohngebiet bis zu einer passenden "
+        "planmäßigen Busabfahrt. Dafür werden Fußweg und Wartezeit zusammengezählt. "
+        "Die anschließende Busfahrt bis zum eigentlichen Ziel ist nicht enthalten."
+    )
+    st.caption(method_description)
+
+
+def render_footer(method_label: str) -> None:
+    """Setzt die Quellen- und Lizenzangaben dauerhaft ans Seitenende."""
+    st.caption(
+        f"LauternReach · Hackathon 42 Kaiserslautern · {method_label} · Datenstand 27.–29.11.2026"
+    )
     st.markdown(
         """
         <footer class="data-attribution">
@@ -307,6 +297,78 @@ def main() -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def main() -> None:
+    apply_styles()
+    data_path = resolve_data_path()
+    try:
+        data = get_dashboard_data(str(data_path))
+        synthetic = is_synthetic_dataset(data, data_path)
+    except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
+        st.error(f"Die echten Analyseergebnisse konnten nicht geladen werden: {exc}")
+        st.info(
+            "Lege die freigegebene Datei unter data/processed/after_dark_kl.parquet "
+            "ab oder setze LAUTERNREACH_DATA_PATH auf den bereitgestellten Datenpfad."
+        )
+        st.stop()
+        return
+
+    if synthetic:
+        st.error(
+            "Echte Analyseergebnisse fehlen. Die gebündelten Beispieldaten werden "
+            "nicht als Ersatz für die Hackathon-Präsentation angezeigt."
+        )
+        st.info(
+            "Bitte stelle data/processed/after_dark_kl.parquet bereit. "
+            "Synthetische Testdaten bleiben ausschließlich für die technische Entwicklung."
+        )
+        st.stop()
+        return
+
+    method_label = distance_method_label(data)
+    method_description = distance_method_description(data)
+    render_header(method_label)
+
+    st.caption(
+        f"{len(data):,}".replace(",", ".")
+        + " Zeit- und Gebietsdatensätze · "
+        + f"{data['cell_id'].nunique():,}".replace(",", ".")
+        + " Wohngebiete · "
+        + f"{int(data.groupby('cell_id', observed=True)['population'].first().sum()):,}".replace(",", ".")
+        + " Einwohner · planmäßige Busabfahrten"
+    )
+
+    sections = [
+        "01 · Überblick",
+        "02 · Mobilitätsatlas",
+        "03 · Verbesserungen",
+        "04 · Methodik & Daten",
+    ]
+    st.markdown(
+        '<div class="lr-journey-caption">Verstehen → Orte entdecken → Verbesserungen prüfen → Ergebnisse nachvollziehen</div>',
+        unsafe_allow_html=True,
+    )
+    selected_section = st.radio(
+        "Bereiche",
+        sections,
+        index=0,
+        horizontal=True,
+        label_visibility="collapsed",
+        key="dashboard_section",
+    )
+    st.divider()
+
+    if selected_section == sections[0]:
+        render_overview(data, synthetic=False, method_description=method_description)
+    elif selected_section == sections[1]:
+        render_mobility_atlas(data, synthetic=False)
+    elif selected_section == sections[2]:
+        render_mobility_lab()
+    else:
+        render_methodology(data)
+
+    render_footer(method_label)
 
 
 if __name__ == "__main__":

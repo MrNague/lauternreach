@@ -46,7 +46,31 @@ Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominen
 
 **Kein Angebot:** `service_available = False` bedeutet, dass innerhalb des 60-Minuten-Analysehorizonts und des maximalen Gehbereichs keine geeignete Busabfahrt erreichbar ist. In diesem Fall bleiben Warte- und Zugangszeit `NaN`. Fehlende Werte werden niemals als 0 Minuten interpretiert.
 
-Ohne die echte Parquet-Datei nutzt die Anwendung weiterhin den synthetischen UI-Fallback. Dieser wird in der Oberfläche klar gekennzeichnet und darf nicht als reale Analyse präsentiert werden.
+Ohne die echte Parquet-Datei stoppt die Anwendung mit einem klaren Hinweis. Synthetische Daten bleiben ausschließlich für Tests und technische Entwicklung verfügbar.
+
+## Mobility Lab – echte Optimierungsergebnisse
+
+Das Mobility Lab lädt die drei vom Data-Engineering-Team bereitgestellten Dateien aus `data/processed/`:
+
+- `optimization_results.csv`: Greedy-Auswahl für 1 bis 10 Zusatzfahrten, einschließlich marginaler und kumulativer Bevölkerungsgewinne sowie Erreichbarkeit vorher/nachher.
+- `optimization_map.parquet`: echte Wohngebiets-Zellmittelpunkte und Erreichbarkeitsstatus für die räumliche Vorher-Nachher-Karte.
+- `simulation_scenarios.csv`: Einzelfahrten-Szenarien für Freitag, 27.11.2026, 23:00 Uhr und 25 Minuten.
+
+Die Dateien werden vom Team auf `feat/mobility-intelligence` gepflegt und bleiben außerhalb des Dashboard-Branches. Für die lokale Darstellung können sie ohne Aufnahme in den Dashboard-Commit aus diesem Branch wiederhergestellt werden:
+
+~~~bash
+git fetch origin
+git restore --source=origin/feat/mobility-intelligence -- \
+  data/processed/simulation_scenarios.csv \
+  data/processed/optimization_results.csv \
+  data/processed/optimization_map.parquet
+~~~
+
+Der Regler öffnet standardmäßig fünf Zusatzfahrten und bietet nur Fahrtenzahlen an, für die Optimierungsergebnisse vorliegen. Null Zusatzfahrten zeigt die unveränderte Ausgangslage. Die Vorher- und Nachher-Karten verwenden dieselben Zellkoordinaten und denselben Kartenausschnitt. Türkis markiert neu erreichbare Gebiete. Buslinien oder Haltestellenverläufe werden nicht aus den Szenariobezeichnungen abgeleitet oder eingezeichnet.
+
+Die angezeigte Abfahrtszeit ist der simulierte Zeitpunkt am ersten berücksichtigten lokalen Halt und nicht zwingend der tatsächliche Linienstart.
+
+**Hypothetische Szenarien:** Die Simulation basiert auf GTFS-Fahrtprofilen, Zensusdaten und Dijkstra-Gehentfernungen. Sie bewertet weder Fahrzeug- und Personalverfügbarkeit noch Kosten oder betriebliche Machbarkeit. Die Ergebnisse sind keine Zusage oder unmittelbar umsetzbare Fahrplanempfehlung.
 
 ## Kartengrundlage
 

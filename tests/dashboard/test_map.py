@@ -12,12 +12,12 @@ from dashboard.utils.data_loader import DEFAULT_SYNTHETIC_DATA_PATH, load_data
 
 def test_map_uses_all_six_accessibility_states():
     cases = [
-        (True, 12.0, "#238b57"),
-        (True, 20.0, "#e4bd32"),
-        (True, 32.0, "#e17b28"),
-        (True, 48.0, "#c74747"),
-        (False, float("nan"), "#343a40"),
-        (True, float("nan"), "#cbd2d9"),
+        (True, 12.0, "#398778"),
+        (True, 20.0, "#D9AA53"),
+        (True, 32.0, "#C9825D"),
+        (True, 48.0, "#C65C4C"),
+        (False, float("nan"), "#536273"),
+        (True, float("nan"), "#CBD5E1"),
     ]
 
     for service_available, access_time, expected_color in cases:
@@ -115,11 +115,11 @@ def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
 
 def test_transition_map_has_all_four_requested_categories_and_unknown_state():
     cases = [
-        ("Weiterhin erreichbar", "#238b57"),
-        ("Neu betroffen", "#c74747"),
-        ("Bereits betroffen", "#343a40"),
-        ("Verbesserte Erreichbarkeit", "#2878b5"),
-        ("Keine Daten", "#cbd2d9"),
+        ("Weiterhin erreichbar", "#398778"),
+        ("Neu betroffen", "#C65C4C"),
+        ("Bereits betroffen", "#536273"),
+        ("Verbesserte Erreichbarkeit", "#286C9F"),
+        ("Keine Daten", "#CBD5E1"),
     ]
     for label, expected_color in cases:
         row = pd.Series({"transition_status": label})
