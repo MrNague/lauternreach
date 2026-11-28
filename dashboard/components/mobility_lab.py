@@ -8,7 +8,11 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from dashboard.components.mobility_lab_map import optimization_map_bounds, render_optimization_map
+from dashboard.components.mobility_lab_map import (
+    map_data_for_trip_count,
+    optimization_map_bounds,
+    render_optimization_map,
+)
 from dashboard.utils.mobility_lab_data import (
     DEFAULT_SIMULATION_DIR,
     build_optimization_curve,
@@ -199,8 +203,7 @@ def render_mobility_lab(data_dir: str | Path = DEFAULT_SIMULATION_DIR) -> None:
             "Kennzahlen und Nutzenkurven basieren weiterhin auf der Optimierungstabelle."
         )
     else:
-        chosen_map_trips = selected if selected > 0 else int(spatial["additional_trips"].min())
-        map_data = spatial.loc[spatial["additional_trips"] == chosen_map_trips].copy()
+        map_data = map_data_for_trip_count(spatial, selected)
         if map_data.empty:
             st.warning(
                 f"Für {selected} Zusatzfahrten ist keine Karte enthalten. "
