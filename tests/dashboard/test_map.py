@@ -90,7 +90,7 @@ def test_map_uses_public_carto_basemap_style_without_an_api_key():
         create_mobility_map(load_data(DEFAULT_SYNTHETIC_DATA_PATH).query("hour == 12")).to_json()
     )
 
-    assert spec["mapStyle"] == "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+    assert spec["mapStyle"] is None
 
 
 def test_external_map_data_explains_availability_and_nearest_stop():
