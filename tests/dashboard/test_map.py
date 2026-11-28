@@ -95,6 +95,10 @@ def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
     snapshot["nearest_stop_id"] = "STOP-42"
     snapshot["nearest_stop_name"] = "Hauptbahnhof"
     snapshot["distance_method"] = "straight_line"
+    unavailable_index = snapshot.index[0]
+    snapshot.loc[unavailable_index, "service_available"] = False
+    snapshot.loc[unavailable_index, "waiting_time_min"] = float("nan")
+    snapshot.loc[unavailable_index, "access_time_min"] = float("nan")
 
     rendered_map = create_mobility_map(snapshot, synthetic=False).get_root().render()
 
