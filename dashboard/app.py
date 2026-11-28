@@ -99,9 +99,14 @@ def main() -> None:
         st.error("Für die gewählte Kombination aus Tag und Uhrzeit liegen keine Daten vor.")
         st.stop()
 
-    kpis = calculate_kpis(selected_data, threshold)
-    reference_kpis = calculate_kpis(reference_data, threshold)
-    comparison = comparison_by_cell(reference_data, selected_data, threshold)
+    try:
+        kpis = calculate_kpis(selected_data, threshold)
+        reference_kpis = calculate_kpis(reference_data, threshold)
+        comparison = comparison_by_cell(reference_data, selected_data, threshold)
+    except ValueError as exc:
+        st.error(f"Die ausgewählten Zeitpunkte lassen sich nicht sicher vergleichen: {exc}")
+        st.stop()
+
     kpis["additional_affected_population"] = int(
         comparison["additional_affected_population"].sum()
     )
@@ -110,9 +115,14 @@ def main() -> None:
 
     if selected_mode == "Day & After Dark":
         st.markdown("## Tages- und Abendvergleich")
+        comparison_label = (
+            "gleiche synthetische Bevölkerungszellen"
+            if is_synthetic
+            else "gleiche Bevölkerungszellen aus der geladenen Datenquelle"
+        )
         st.markdown(
             f'<p class="section-note">Referenz {reference_hour:02d}:00 Uhr im Vergleich '
-            f'zu {selected_hour:02d}:00 Uhr · gleiche synthetische Bevölkerungszellen</p>',
+            f'zu {selected_hour:02d}:00 Uhr · {comparison_label}</p>',
             unsafe_allow_html=True,
         )
         left, right = st.columns(2, gap="large")
@@ -129,10 +139,15 @@ def main() -> None:
                 synthetic=is_synthetic,
             )
         worsened = int(comparison["additional_affected_population"].sum())
-        st.info(
-            f"Im Vergleich zur Tagesreferenz sind in diesem Beispielszenario "
-            f"**{worsened:,} zusätzliche Einwohner** betroffen. "
+        scenario_label = "im synthetischen Beispielszenario" if is_synthetic else "im geladenen Datensatz"
+        map_note = (
             "Die Karte zeigt synthetische Zellmittelpunkte, keine amtlichen Gebietsgrenzen."
+            if is_synthetic
+            else "Die Karte zeigt die Zellkoordinaten aus der geladenen Datenquelle."
+        )
+        st.info(
+            f"Im Vergleich zur Tagesreferenz sind {scenario_label} "
+            f"**{worsened:,} zusätzliche Einwohner** betroffen. {map_note}"
         )
     else:
         st.markdown("## Räumliche Erreichbarkeit")
