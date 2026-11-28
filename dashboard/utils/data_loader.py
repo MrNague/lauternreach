@@ -160,26 +160,16 @@ def distance_method_description(data: pd.DataFrame) -> str:
         any(token in method for token in ("fußwegenetz", "fusswegenetz", "walking_network", "dijkstra"))
         for method in normalized_methods
     ):
-        return (
-            "Die Gehzeiten werden über ein Fußwegenetz (Dijkstra) berechnet. "
-            "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
-            "Verspätungen sind nicht abgebildet."
-        )
+        return "Die Gehzeiten werden über ein Fußwegenetz (Dijkstra) berechnet."
     if normalized_methods and all(
         any(token in method for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle", "airline", "geodesic", "crow_fly"))
         for method in normalized_methods
     ):
         return (
             "Die Gehzeiten beruhen auf Luftlinienentfernungen; vollständige "
-            "Fußwegenetzwerke sind in dieser Datenversion nicht enthalten. "
-            "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
-            "Verspätungen sind nicht abgebildet."
+            "Fußwegenetzwerke sind in dieser Datenversion nicht enthalten."
         )
-    return (
-        f"Räumliche Berechnung: {distance_method_label(data)}. "
-        "Die Wartezeiten beruhen auf planmäßigen Abfahrtszeiten; tatsächliche "
-        "Verspätungen sind nicht abgebildet."
-    )
+    return f"Räumliche Berechnung: {distance_method_label(data)}."
 
 
 def validate_data(data: pd.DataFrame) -> None:
