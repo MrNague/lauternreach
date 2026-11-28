@@ -32,6 +32,23 @@ ACCESS_COLORS = {
     "#CBD5E1": (203, 213, 225),
 }
 
+MOBILITY_TOOLTIP_HTML = """
+<div style="font-family:Arial,sans-serif;line-height:1.55;min-width:190px;">
+  <strong>{area_label}</strong><br/>
+  Einwohner: <strong>{population_label}</strong><br/>
+  Uhrzeit: {hour_label}<br/>
+  <strong>{status_label}</strong><br/>
+  Fußweg: {walking_label}<br/>
+  Wartezeit: {waiting_label}<br/>
+  Zugangszeit: <strong>{access_label}</strong><br/>
+  Haltestelle: {stop_label}{stop_id_label}<br/>
+  Veränderung: {transition_label}<br/>
+  <span style="font-size:10px;color:#65788A;">
+    Gebietsreferenz: {cell_label}<br/>Berechnung: {method_label}
+  </span>
+</div>
+"""
+
 
 def _status_color(row: pd.Series) -> str:
     """Ordnet Zugangszeiten den vereinbarten Zeitklassen zu."""
@@ -180,23 +197,7 @@ def create_mobility_map(
 ):
     """Erzeugt eine interaktive WebGL-Karte statt tausender einzelner Leaflet-Marker."""
     frame = build_mobility_map_data(data, synthetic=synthetic, transition=transition)
-    tooltip = """
-    <div style="font-family:Arial,sans-serif;line-height:1.55;min-width:190px;">
-      <strong>{area_label}</strong><br/>
-      Einwohner: <strong>{population_label}</strong><br/>
-      Uhrzeit: {hour_label}<br/>
-      <strong>{status_label}</strong><br/>
-      Fußweg: {walking_label}<br/>
-      Wartezeit: {waiting_label}<br/>
-      Zugangszeit: <strong>{access_label}</strong><br/>
-      Haltestelle: {stop_label}{stop_id_label}<br/>
-      Veränderung: {transition_label}<br/>
-      <span style="font-size:10px;color:#65788A;">
-        Gebietsreferenz: {cell_label}<br/>Berechnung: {method_label}
-      </span>
-    </div>
-    """
-    return create_scatter_deck(frame, map_bounds(data), tooltip)
+    return create_scatter_deck(frame, map_bounds(data), MOBILITY_TOOLTIP_HTML)
 
 
 def _render_legend(transition: bool = False) -> None:
