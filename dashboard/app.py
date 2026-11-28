@@ -79,7 +79,7 @@ def main() -> None:
             "Datenpipeline. Bitte Quelle und Zeitraum vor der Präsentation prüfen."
         )
 
-    filters = render_sidebar(data)
+    filters = render_sidebar(data, synthetic=is_synthetic)
     selected_day = filters["date"]
     selected_day_display = date.fromisoformat(selected_day).strftime("%d.%m.%Y")
     selected_hour = filters["hour"]
