@@ -43,7 +43,10 @@ def test_invalid_wgs84_coordinates_are_rejected():
 
 def test_fractional_population_is_rejected_in_csv(tmp_path):
     data = load_data()
-    data.loc[data.index[0], "population"] = 100.5
+    # Pandas prevents lossy assignment into an int64 column in recent versions.
+    # Convert to object so the invalid CSV token can be written and tested by load_data.
+    data["population"] = data["population"].astype("object")
+    data.loc[data.index[0], "population"] = "100.5"
     path = tmp_path / "fractional_population.csv"
     data.to_csv(path, index=False)
     with pytest.raises(ValueError, match="population"):
@@ -52,6 +55,8 @@ def test_fractional_population_is_rejected_in_csv(tmp_path):
 
 def test_invalid_numeric_text_is_not_silently_converted_to_missing(tmp_path):
     data = load_data()
+    # Keep the malformed token as text in the fixture; the loader must reject it.
+    data["walking_time_min"] = data["walking_time_min"].astype("object")
     data.loc[data.index[0], "walking_time_min"] = "not-a-number"
     path = tmp_path / "invalid_time.csv"
     data.to_csv(path, index=False)
