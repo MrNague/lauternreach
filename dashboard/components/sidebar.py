@@ -41,7 +41,6 @@ def render_sidebar(data: pd.DataFrame) -> dict[str, object]:
     selected_hour = st.sidebar.select_slider(
         "Uhrzeit",
         options=hours,
-        value=st.session_state["dashboard_hour"],
         format_func=lambda value: f"{value:02d}:00 Uhr",
         key="dashboard_hour",
     )
