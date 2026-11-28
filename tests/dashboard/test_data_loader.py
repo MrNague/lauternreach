@@ -64,3 +64,22 @@ def test_negative_time_is_rejected():
     data.loc[data.index[0], "walking_time_min"] = -1.0
     with pytest.raises(ValueError, match="negative|negativen"):
         validate_data(data)
+
+
+def test_invalid_date_format_is_rejected():
+    data = load_data()
+    data["date"] = "15-05-2026"
+    with pytest.raises(ValueError, match="JJJJ-MM-TT"):
+        validate_data(data)
+
+
+def test_configured_data_path_is_used(tmp_path, monkeypatch):
+    source = load_data()
+    path = tmp_path / "external_data.csv"
+    source.to_csv(path, index=False)
+    monkeypatch.setenv("LAUTERNREACH_DATA_PATH", str(path))
+    loaded = load_data()
+    assert len(loaded) == len(source)
+    assert loaded["cell_id"].tolist() == source.sort_values(
+        ["date", "hour", "cell_id"]
+    )["cell_id"].tolist()
