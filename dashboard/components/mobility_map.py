@@ -100,7 +100,7 @@ def create_mobility_map(
     for _, row in data.iterrows():
         available = bool(row["service_available"])
         status = (
-            "Passende Abfahrt innerhalb von 60 Minuten nicht gefunden"
+            "Kein Abfahrtangebot im 60-Minuten-Horizont"
             if not available
             else "Passende Abfahrt vorhanden"
         )
@@ -108,7 +108,11 @@ def create_mobility_map(
         access = _display_minutes(row["access_time_min"])
         population = int(row["population"])
         population_label = f"{population:,}".replace(",", ".")
-        area_label = "Synthetisches Testgebiet" if synthetic else "Wohngebiet"
+        area_label = (
+            "Synthetische Zelle · Test-Wohngebiet"
+            if synthetic
+            else "Wohngebiet · Bevölkerungszelle"
+        )
         stop_name = row.get("nearest_stop_name")
         stop_id = row.get("nearest_stop_id")
         method = row.get("distance_method")
