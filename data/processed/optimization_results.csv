@@ -1,0 +1,11 @@
+additional_trips,scenario_id,route_id,route_name,departure_time,first_stop_name,last_stop_name,marginal_gain,cumulative_gain,affected_before,affected_after,coverage_before_pct,coverage_after_pct,coverage_gain_pp
+1,S00675,de:vrn:01112:b,SWK 112,23:10,"Kaiserslautern, Gersweilerhof","Kaisersl., Stadtmitte Bstg FSued",5187,5187,20735,15548,79.18695106649938,84.39347553324968,5.206524466750309
+2,S01175,de:vrn:01S206:,E 206,23:10,"Hohenecken, Burg","Einsiedlerhof, Brücke",4493,9680,20735,11055,79.18695106649938,88.90338770388959,9.716436637390217
+3,S00246,de:vrn:01102:,SWK 102,23:15,Betzenberg,"Kaiserslautern, Sonnenberg",3393,13073,20735,7662,79.18695106649938,92.30915934755333,13.122208281053958
+4,S00302,de:vrn:01103:,SWK 103,23:10,"Dansenberg, Eckstr.","Hohenecken, Burg",2677,15750,20735,4985,79.18695106649938,94.99623588456713,15.809284818067752
+5,S00567,de:vrn:01108:,SWK 108,23:00,"Kaisersl., Stadtmitte Bstg FSued","Kaisersl., Stadtmitte Bstg FSued",2646,18396,20735,2339,79.18695106649938,97.65219573400252,18.465244667503143
+6,S00458,de:vrn:01106:,SWK 106,23:00,"Kaisersl., Stadtmitte Bstg FSued","Mölschbach, Denkmal",1086,19482,20735,1253,79.18695106649938,98.7422835633626,19.55533249686323
+7,S00403,de:vrn:01105:,SWK 105,23:10,"Kaisersl., K.-Schumacher-Str.","Kaiserslautern, Opelkreisel",333,19815,20735,920,79.18695106649938,99.07653701380175,19.88958594730238
+8,S00204,de:vrn:01101:b,SWK 101,23:10,"Siegelbach, Zoo","Kaisersl., Gewerbegebiet West",124,19939,20735,796,79.18695106649938,99.20100376411544,20.014052697616066
+9,S00013,de:vrn:01101:b,SWK 101,23:15,"Kaiserslautern, RuheForst","Vogelweh, Ost",122,20061,20735,674,79.18695106649938,99.32346298619824,20.13651191969886
+10,S00612,de:vrn:01111:,SWK 111,23:05,"Kaisersl., Stadtmitte Bstg FSued","Hohenecken, Brücke",104,20165,20735,570,79.18695106649938,99.42785445420326,20.24090338770388
