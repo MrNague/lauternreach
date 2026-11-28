@@ -11,9 +11,16 @@ import streamlit as st
 from dashboard.components.charts import render_charts
 from dashboard.components.kpi_cards import render_kpi_cards
 from dashboard.components.mobility_map import render_mobility_map
+from dashboard.components.release_highlights import render_release_highlights
 from dashboard.components.sidebar import render_sidebar
 from dashboard.components.story_insight import render_everyday_explanation, render_story_insight
-from dashboard.utils.data_loader import load_data
+from dashboard.utils.data_loader import (
+    DEFAULT_PROCESSED_DATA_PATH,
+    distance_method_label,
+    is_synthetic_dataset,
+    load_data,
+    resolve_data_path,
+)
 from dashboard.utils.metrics import calculate_kpis, comparison_by_cell, get_hourly_metrics
 
 
@@ -57,30 +64,34 @@ def main() -> None:
 
     st.title("LauternReach")
     st.subheader("Wie gut ist Kaiserslautern erreichbar – auch nach 20 Uhr?")
-    configured_data_path = os.getenv("LAUTERNREACH_DATA_PATH", "").strip()
-    is_synthetic = not bool(configured_data_path)
+    data_path = resolve_data_path()
     try:
-        data = get_dashboard_data(configured_data_path or None)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        st.error(f"Die Daten konnten nicht geladen oder validiert werden: {exc}")
+        data = get_dashboard_data(str(data_path))
+        is_synthetic = is_synthetic_dataset(data, data_path)
+    except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
+        st.error(f"Die Analysedaten konnten nicht geladen oder validiert werden: {exc}")
         st.stop()
 
+    method_label = distance_method_label(data)
     if is_synthetic:
         st.markdown(
             '<div class="synthetic-note"><strong>⚠ SYNTHETISCHE TESTDATEN</strong> · '
-            "Diese Demo verwendet ausschließlich künstlich erzeugte Bevölkerungszellen und "
-            "Fahrplanindikatoren. Die Werte sind keine Messungen, keine Zensusdaten und keine "
-            "echten GTFS-Fahrplandaten.</div>",
+            "Die echte Parquet-Analyse wurde nicht gefunden. Diese Demo verwendet "
+            "ausschließlich künstlich erzeugte Entwicklungsdaten.</div>",
             unsafe_allow_html=True,
         )
     else:
-        source_name = Path(configured_data_path).name
+        unique_cells = data["cell_id"].nunique()
+        residents = int(data.groupby("cell_id", observed=True)["population"].first().sum())
         st.info(
-            f"Datengrundlage: **{source_name}** · Externe CSV-Datei. Bitte Herkunft, "
-            "Lizenz und Zeitraum vor der Präsentation prüfen."
+            f"**Echte Analysedaten** · 27.–29. November 2026 · "
+            f"{len(data):,} Datensätze · {unique_cells:,} Gitterzellen · "
+            f"{residents:,} Einwohner · **{method_label}**. "
+            "Die netzwerkbasierte Analyse folgt als nächste Version."
         )
 
     filters = render_sidebar(data, synthetic=is_synthetic)
+    render_release_highlights(data, synthetic=is_synthetic)
     selected_day = filters["date"]
     selected_day_display = date.fromisoformat(selected_day).strftime("%d.%m.%Y")
     selected_hour = filters["hour"]
@@ -190,7 +201,7 @@ def main() -> None:
     with st.expander("Methodik und Datengrundlage"):
         st.markdown(
             f"""
-            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Externe CSV-Datei: {Path(configured_data_path).name}"}. Die synthetische Datei wurde ausschließlich für die technische Entwicklung erzeugt. Bei externen Daten müssen Quelle, Lizenz und Gültigkeitszeitraum dokumentiert werden.
+            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.relative_to(data_path.parents[2]) if data_path.is_relative_to(data_path.parents[2]) else data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. Diese erste Version verwendet Luftlinienentfernungen; die netzwerkbasierte Analyse folgt anschließend."}
 
             **Zugangszeit:** Gehzeit plus Wartezeit bis zu einem geeigneten Abfahrtsangebot.
             Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
@@ -206,8 +217,7 @@ def main() -> None:
             mit verfügbarem Angebot berechnet. Fehlende Messwerte werden nicht als
             fehlendes Angebot umgedeutet.
 
-            **Tagesreferenz:** {reference_hour:02d}:00 Uhr (nächstgelegener in den Daten
-            vorhandener Zeitpunkt zu 12:00 Uhr). Der After-Dark-Effekt vergleicht die
+            **Tagesreferenz:** {reference_hour:02d}:00 Uhr (bei den finalen Analysedaten exakt 12:00 Uhr desselben Tages). Der After-Dark-Effekt vergleicht die
             ausgewählte Uhrzeit mit dieser Referenz, ohne Einwohner über Stunden hinweg
             mehrfach zu zählen.
 
@@ -215,12 +225,14 @@ def main() -> None:
             keine offiziellen Mobilitätsstandards. Die Karte verwendet dieselben
             Kategorien als Orientierung.
 
-            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die angezeigten Ergebnisse hängen von Vollständigkeit, räumlicher Auflösung und Gültigkeitszeitraum der bereitgestellten CSV-Datei ab."} Die Analyse beschreibt den Zugang zum ÖPNV und nicht die Erreichbarkeit eines beliebigen Reiseziels. Geplante Fahrplandaten sind keine Echtzeitdaten.
+            **Angebotsdefinition:** Bei service_available = False gibt es innerhalb des Analysehorizonts von 60 Minuten und des maximalen Gehbereichs keine geeignete Busabfahrt. Fehlende Zugangszeiten (NaN) bleiben unbekannt und werden nicht als 0 Minuten behandelt.
+
+            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die erste Version verwendet Luftlinienentfernungen. Sie bildet noch keine vollständigen Fußwegenetzwerke ab."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
             """
         )
 
     st.caption(
-        "LauternReach · Hackathon 42 Kaiserslautern · " + ("synthetische Entwicklungsdaten" if is_synthetic else "externe Datenquelle")
+        "LauternReach · Hackathon 42 Kaiserslautern · " + ("synthetische Entwicklungsdaten" if is_synthetic else f"{method_label} · Datenstand 27.–29.11.2026")
     )
 
 
