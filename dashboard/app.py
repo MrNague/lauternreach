@@ -12,7 +12,7 @@ from dashboard.components.charts import render_charts
 from dashboard.components.kpi_cards import render_kpi_cards
 from dashboard.components.mobility_map import render_mobility_map
 from dashboard.components.sidebar import render_sidebar
-from dashboard.components.story_insight import render_story_insight
+from dashboard.components.story_insight import render_everyday_explanation, render_story_insight
 from dashboard.utils.data_loader import load_data
 from dashboard.utils.metrics import calculate_kpis, comparison_by_cell, get_hourly_metrics
 
@@ -113,6 +113,15 @@ def main() -> None:
     )
 
     render_story_insight(
+        current=kpis,
+        reference=reference_kpis,
+        selected_hour=selected_hour,
+        reference_hour=reference_hour,
+        threshold=threshold,
+        after_dark=selected_mode == "Day & After Dark",
+        synthetic=is_synthetic,
+    )
+    render_everyday_explanation(
         current=kpis,
         reference=reference_kpis,
         selected_hour=selected_hour,
