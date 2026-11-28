@@ -103,6 +103,26 @@ def create_mobility_map(
             icon_anchor=(0, -10),
         ),
     ).add_to(map_object)
+
+    # Fit both comparison maps to their cell coordinates. Since cells are stable
+    # across hours, the daytime and evening maps now open at the same extent.
+    locations = data[["latitude", "longitude"]].dropna().astype(float)
+    if not locations.empty:
+        south = float(locations["latitude"].min())
+        north = float(locations["latitude"].max())
+        west = float(locations["longitude"].min())
+        east = float(locations["longitude"].max())
+        if north - south < 0.002:
+            south -= 0.001
+            north += 0.001
+        if east - west < 0.002:
+            west -= 0.001
+            east += 0.001
+        map_object.fit_bounds(
+            [[south, west], [north, east]],
+            padding=(28, 28),
+            max_zoom=14,
+        )
     return map_object
 
 
