@@ -65,17 +65,23 @@ def render_charts(
 
     cell_prefix = "Synthetische Zelle " if synthetic else "Zelle "
     priority["cell_label"] = cell_prefix + priority["cell_id"].astype(str)
+    priority["availability_label"] = priority["service_available"].map(
+        {True: "Angebot verfügbar", False: "Kein Angebot"}
+    )
     figure = px.bar(
         priority.sort_values("severity_score"),
         x="severity_score",
         y="cell_label",
         orientation="h",
-        color="service_available",
-        color_discrete_map={True: "#d97732", False: "#343a40"},
+        color="availability_label",
+        color_discrete_map={
+            "Angebot verfügbar": "#d97732",
+            "Kein Angebot": "#343a40",
+        },
         labels={
             "severity_score": "Handlungsbedarf (illustrativer Score)",
             "cell_label": "Bevölkerungszelle",
-            "service_available": "Angebot verfügbar",
+            "availability_label": "Status",
         },
     )
     figure.update_layout(
