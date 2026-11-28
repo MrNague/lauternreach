@@ -29,6 +29,10 @@ uv run --no-project --python 3.11 \
 
 Die Datei muss die Spalten des vorläufigen Data Contracts enthalten. Die Anwendung validiert Spalten, WGS84-Koordinaten, Datum, Uhrzeit, Einwohnerzahlen, Verfügbarkeitswerte und die Berechnung der Zugangszeit. Bei unvollständigen Zell-Zeit-Kombinationen wird der Day-&-After-Dark-Vergleich bewusst abgebrochen, damit Einwohner nicht stillschweigend aus dem Vergleich verschwinden.
 
+## Kartengrundlage
+
+Die interaktive Karte verwendet die Standard-Kacheln von OpenStreetMap. Folium zeigt die erforderliche Quellenangabe automatisch auf der Karte an. Für die Hackathon-Demo ist die normale interaktive Ansicht vorgesehen: keine automatischen Kachel-Downloads, kein Vorladen ganzer Stadtgebiete und keine Offline-Karten. Bei einer öffentlichen oder stark genutzten Bereitstellung müssen die [OpenStreetMap Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) und deren Kapazitätsgrenzen beachtet werden; für höheren Traffic ist ein geeigneter Kachelanbieter oder ein eigener Tile-Server zu wählen.
+
 Um wieder die synthetische Demo zu starten, die Variable entfernen:
 
 ~~~bash
