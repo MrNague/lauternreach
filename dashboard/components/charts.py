@@ -7,8 +7,13 @@ import plotly.express as px
 import streamlit as st
 
 
-def render_charts(hourly: pd.DataFrame, comparison: pd.DataFrame, after_dark: bool) -> None:
-    """Zeigt Tagesverlauf und die synthetischen Zellen mit dem größten Handlungsbedarf."""
+def render_charts(
+    hourly: pd.DataFrame,
+    comparison: pd.DataFrame,
+    after_dark: bool,
+    synthetic: bool = True,
+) -> None:
+    """Zeigt Tagesverlauf und die Zellen mit dem größten Handlungsbedarf."""
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown("### Erreichbarkeit im Tagesverlauf")
@@ -55,10 +60,11 @@ def render_charts(hourly: pd.DataFrame, comparison: pd.DataFrame, after_dark: bo
     priority = priority.loc[priority["severity_score"] > 0].copy()
 
     if priority.empty:
-        st.success("Für diesen Zeitpunkt gibt es in den Testdaten keine auffälligen Zellen.")
+        st.success("Für diesen Zeitpunkt gibt es keine auffälligen Zellen.")
         return
 
-    priority["cell_label"] = "Zelle " + priority["cell_id"].astype(str)
+    cell_prefix = "Synthetische Zelle " if synthetic else "Zelle "
+    priority["cell_label"] = cell_prefix + priority["cell_id"].astype(str)
     figure = px.bar(
         priority.sort_values("severity_score"),
         x="severity_score",
@@ -68,7 +74,7 @@ def render_charts(hourly: pd.DataFrame, comparison: pd.DataFrame, after_dark: bo
         color_discrete_map={True: "#d97732", False: "#343a40"},
         labels={
             "severity_score": "Handlungsbedarf (illustrativer Score)",
-            "cell_label": "Synthetische Zelle",
+            "cell_label": "Bevölkerungszelle",
             "service_available": "Angebot verfügbar",
         },
     )
@@ -79,6 +85,7 @@ def render_charts(hourly: pd.DataFrame, comparison: pd.DataFrame, after_dark: bo
     )
     st.plotly_chart(figure, use_container_width=True)
     st.caption(
-        "Der Score dient nur zur Sortierung der synthetischen Beispieldaten; "
-        "er ist keine vom Data-Engineering-Team berechnete Kennzahl."
+        "Der Handlungsbedarf-Score ist ein transparenter Visualisierungshilfswert "
+        "aus Zugangszeit und Angebotsverfügbarkeit. Er ist keine vom Data-Engineering-Team "
+        "berechnete Kennzahl und ersetzt keine fachliche Priorisierung."
     )
