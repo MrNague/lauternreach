@@ -105,7 +105,7 @@ def distance_method_label(data: pd.DataFrame) -> str:
     labels = []
     for method in methods:
         normalized = method.lower().replace("-", "_").replace(" ", "_")
-        if any(token in normalized for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle")):
+        if any(token in normalized for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle", "airline", "geodesic", "crow_fly")):
             label = "Luftlinienentfernung"
         elif any(token in normalized for token in ("network", "netzwerk", "walking_route", "osrm", "routing")):
             label = "Netzwerkbasierte Entfernung"
@@ -158,7 +158,7 @@ def validate_data(data: pd.DataFrame) -> None:
 
     population = pd.to_numeric(data["population"], errors="raise")
     if population.isna().any() or (population < 0).any() or (population % 1 != 0).any():
-        raise ValueError("Einwohnerzahlen müssen nicht-negative ganze Zahlen sein.")
+        raise ValueError("population muss eine nicht-negative ganze Zahl je Gitterzelle sein.")
 
     hour = pd.to_numeric(data["hour"], errors="raise")
     if hour.isna().any() or (hour % 1 != 0).any() or not hour.between(0, 23).all():
@@ -226,7 +226,7 @@ def validate_release_dataset(data: pd.DataFrame) -> None:
         lambda values: set(values.astype(int))
     )
     if any(hours != EXPECTED_RELEASE_HOURS for hours in hours_by_date):
-        raise ValueError("Für jeden Analys tag müssen alle 24 Stunden (00–23 Uhr) vorliegen.")
+        raise ValueError("Für jeden Analysetag müssen alle 24 Stunden (00–23 Uhr) vorliegen.")
 
     snapshot_sizes = data.groupby(["date", "hour"], observed=True).size()
     if len(snapshot_sizes) != len(EXPECTED_RELEASE_DATES) * 24 or not (
