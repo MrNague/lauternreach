@@ -182,12 +182,15 @@ def validate_data(data: pd.DataFrame) -> None:
         raise ValueError("service_available muss boolesch sein und darf nicht fehlen.")
 
     present_after_dark_flags = [
+        column for column in AFTER_DARK_FLAG_COLUMNS if column in data.columns
+    ]
+    if present_after_dark_flags and len(present_after_dark_flags) != len(AFTER_DARK_FLAG_COLUMNS):
+        missing_flags = sorted(set(AFTER_DARK_FLAG_COLUMNS) - set(present_after_dark_flags))
+        raise ValueError(f"Unvollständige After-Dark-Flags: {missing_flags}")
+    present_boolean_columns = [
         column for column in AFTER_DARK_BOOL_COLUMNS if column in data.columns
     ]
-    if present_after_dark_flags and len(present_after_dark_flags) != len(AFTER_DARK_BOOL_COLUMNS):
-        missing_flags = sorted(set(AFTER_DARK_BOOL_COLUMNS) - set(present_after_dark_flags))
-        raise ValueError(f"Unvollständige After-Dark-Flags: {missing_flags}")
-    for column in present_after_dark_flags:
+    for column in present_boolean_columns:
         if data[column].isna().any() or not pd.api.types.is_bool_dtype(data[column]):
             raise ValueError(f"{column} muss boolesch sein und darf nicht fehlen.")
     if all(column in data.columns for column in AFTER_DARK_FLAG_COLUMNS):
