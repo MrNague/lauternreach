@@ -126,3 +126,88 @@ def test_newly_affected_population_is_cell_transition_not_net_population_change(
     assert aggregate_net_change != 15_129
     assert highlights["friday_transition_population"]["Neu betroffen"] == 15_129
     assert highlights["friday_transition_population"]["Verbesserte Erreichbarkeit"] == 7_000
+
+
+
+def test_release_highlights_use_the_enriched_parquet_transition_flags():
+    populations = {
+        "NEW-A": 10_000,
+        "NEW-B": 5_129,
+        "STILL": 500,
+        "ALREADY": 900,
+        "IMPROVED": 7_000,
+    }
+    noon_access = {
+        "NEW-A": (True, 20.0),
+        "NEW-B": (True, 25.0),
+        "STILL": (True, 15.0),
+        "ALREADY": (True, 35.0),
+        "IMPROVED": (True, 35.0),
+    }
+    friday_evening = {
+        "NEW-A": (True, 31.0, True, False, False, False),
+        "NEW-B": (False, float("nan"), True, False, False, False),
+        "STILL": (True, 15.0, False, False, False, True),
+        "ALREADY": (True, 45.0, False, True, False, False),
+        "IMPROVED": (True, 20.0, False, False, True, False),
+    }
+
+    records = []
+    for cell_id, population in populations.items():
+        available, access = noon_access[cell_id]
+        records.append(
+            {
+                "cell_id": cell_id,
+                "population": population,
+                "date": "2026-11-27",
+                "hour": 12,
+                "service_available": available,
+                "access_time_min": access,
+                "newly_affected": False,
+                "already_affected": not (available and access <= 25),
+                "improved": False,
+                "remains_accessible": available and access <= 25,
+            }
+        )
+
+    for cell_id, population in populations.items():
+        available, access, newly, already, improved, remains = friday_evening[cell_id]
+        records.append(
+            {
+                "cell_id": cell_id,
+                "population": population,
+                "date": "2026-11-27",
+                "hour": 23,
+                "service_available": available,
+                "access_time_min": access,
+                "newly_affected": newly,
+                "already_affected": already,
+                "improved": improved,
+                "remains_accessible": remains,
+            }
+        )
+
+    for cell_id, population in populations.items():
+        available, access = noon_access[cell_id]
+        records.append(
+            {
+                "cell_id": cell_id,
+                "population": population,
+                "date": "2026-11-29",
+                "hour": 8,
+                "service_available": available,
+                "access_time_min": access,
+                "newly_affected": False,
+                "already_affected": not (available and access <= 25),
+                "improved": False,
+                "remains_accessible": available and access <= 25,
+            }
+        )
+
+    highlights = calculate_release_highlights(pd.DataFrame(records))
+
+    assert highlights["friday_newly_affected_population"] == 15_129
+    assert highlights["friday_transition_population"]["Neu betroffen"] == 15_129
+    assert highlights["friday_transition_population"]["Weiterhin erreichbar"] == 500
+    assert highlights["friday_transition_population"]["Bereits betroffen"] == 900
+    assert highlights["friday_transition_population"]["Verbesserte Erreichbarkeit"] == 7_000
