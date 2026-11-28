@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import os
 from datetime import date
-from pathlib import Path
 
 import streamlit as st
 
@@ -15,7 +13,6 @@ from dashboard.components.release_highlights import render_release_highlights
 from dashboard.components.sidebar import render_sidebar
 from dashboard.components.story_insight import render_everyday_explanation, render_story_insight
 from dashboard.utils.data_loader import (
-    DEFAULT_PROCESSED_DATA_PATH,
     distance_method_label,
     is_synthetic_dataset,
     load_data,
@@ -85,8 +82,10 @@ def main() -> None:
         residents = int(data.groupby("cell_id", observed=True)["population"].first().sum())
         st.info(
             f"**Echte Analysedaten** · 27.–29. November 2026 · "
-            f"{len(data):,} Datensätze · {unique_cells:,} Gitterzellen · "
-            f"{residents:,} Einwohner · **{method_label}**. "
+            f"{len(data):,}".replace(",", ".") + " Datensätze · "
+            + f"{unique_cells:,}".replace(",", ".") + " Gitterzellen · "
+            + f"{residents:,}".replace(",", ".") + " Einwohner · "
+            + f"**{method_label}**. "
             "Die netzwerkbasierte Analyse folgt als nächste Version."
         )
 
@@ -196,12 +195,13 @@ def main() -> None:
     render_charts(
         hourly, comparison, selected_mode == "Day & After Dark",
         synthetic=is_synthetic,
+        threshold=threshold,
     )
 
     with st.expander("Methodik und Datengrundlage"):
         st.markdown(
             f"""
-            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.relative_to(data_path.parents[2]) if data_path.is_relative_to(data_path.parents[2]) else data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. Diese erste Version verwendet Luftlinienentfernungen; die netzwerkbasierte Analyse folgt anschließend."}
+            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. Diese erste Version verwendet Luftlinienentfernungen; die netzwerkbasierte Analyse folgt anschließend."}
 
             **Zugangszeit:** Gehzeit plus Wartezeit bis zu einem geeigneten Abfahrtsangebot.
             Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
