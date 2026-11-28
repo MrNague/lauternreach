@@ -157,8 +157,8 @@ def validate_data(data: pd.DataFrame) -> None:
         raise ValueError("service_available muss boolesch sein und darf nicht fehlen.")
 
     population = pd.to_numeric(data["population"], errors="raise")
-    if population.isna().any() or (population <= 0).any() or (population % 1 != 0).any():
-        raise ValueError("Einwohnerzahlen müssen positive ganze Zahlen sein.")
+    if population.isna().any() or (population < 0).any() or (population % 1 != 0).any():
+        raise ValueError("Einwohnerzahlen müssen nicht-negative ganze Zahlen sein.")
 
     hour = pd.to_numeric(data["hour"], errors="raise")
     if hour.isna().any() or (hour % 1 != 0).any() or not hour.between(0, 23).all():
