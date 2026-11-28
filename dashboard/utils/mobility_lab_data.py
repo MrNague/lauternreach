@@ -58,6 +58,17 @@ def load_optimization_results(data_dir: str | Path = DEFAULT_SIMULATION_DIR) -> 
     if data["additional_trips"].duplicated().any():
         raise ValueError("Für jede Anzahl zusätzlicher Fahrten darf es nur ein Ergebnis geben.")
     data = data.sort_values("additional_trips").reset_index(drop=True)
+    expected_marginal = data["cumulative_gain"].diff()
+    expected_marginal.iloc[0] = data["cumulative_gain"].iloc[0]
+    if not (expected_marginal.to_numpy() == data["marginal_gain"].to_numpy()).all():
+        raise ValueError("marginal_gain und cumulative_gain passen nicht zusammen.")
+    if not (data["affected_after"] == data["affected_before"] - data["cumulative_gain"]).all():
+        raise ValueError("affected_after passt nicht zum kumulativen Bevölkerungsgewinn.")
+    if not (
+        (data["coverage_before_pct"] + data["coverage_gain_pp"] - data["coverage_after_pct"])
+        .abs() < 0.02
+    ).all():
+        raise ValueError("coverage_gain_pp passt nicht zu Vorher- und Nachher-Erreichbarkeit.")
     for column in ("affected_before", "coverage_before_pct"):
         if data[column].nunique(dropna=False) != 1:
             raise ValueError(f"{column} muss über alle Optimierungsschritte gleich bleiben.")
@@ -108,6 +119,13 @@ def load_optimization_map(data_dir: str | Path = DEFAULT_SIMULATION_DIR) -> pd.D
             data[column] = values.eq("true")
         if data[column].isna().any():
             raise ValueError(f"{column} darf nicht fehlen.")
+    for column in ("access_before_min", "access_after_min"):
+        data[column] = pd.to_numeric(data[column], errors="coerce")
+    data["population"] = pd.to_numeric(data["population"], errors="raise")
+    if data["population"].isna().any() or (data["population"] < 0).any():
+        raise ValueError("population muss eine nicht-negative Zahl sein.")
+    if (data["additional_trips"] < 1).any() or (data["additional_trips"] > 10).any():
+        raise ValueError("Die Karte muss Zusatzfahrten von 1 bis 10 abbilden.")
     data["date"] = data["date"].astype(str)
     data = data.loc[
         (data["date"] == BASE_DATE)
