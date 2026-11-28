@@ -42,7 +42,7 @@ Die Release-Prüfung erwartet 156.888 Zeilen, 2.179 Zellen, insgesamt 99.625 Ein
 
 Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominent bei einem festen 25-Minuten-Grenzwert. Die After-Dark-Übergangskarte nutzt bei diesem Grenzwert die expliziten Flags aus `after_dark_kl.parquet`: `remains_accessible`, `newly_affected`, `already_affected` und `improved`. Für andere interaktive Grenzwerte werden die Übergänge aus den Zugangszeiten neu berechnet, da die gelieferten Flags den festen 25-Minuten-Vergleich abbilden. Die Kennzahlen und Kartenstatus werden nicht als feste Werte in die Oberfläche geschrieben.
 
-**Distanzmethode:** Die erste Analyseversion verwendet Luftlinienentfernungen. Das Dashboard kennzeichnet diese Einschränkung explizit; die netzwerkbasierte Analyse folgt später.
+**Distanzmethode:** Das Dashboard liest `distance_method` aus den Quelldaten und passt Methodenlabel und Erläuterung daran an. Bei `Luftlinie` bzw. vergleichbaren Luftlinienverfahren wird darauf hingewiesen, dass keine vollständigen Fußwegenetzwerke enthalten sind. Bei `Fußwegenetz (Dijkstra)` wird die netzwerkbasierte Gehzeitberechnung ausgewiesen. Planmäßige Abfahrtszeiten bilden weiterhin die Grundlage der Wartezeit; tatsächliche Verspätungen werden nicht modelliert.
 
 **Kein Angebot:** `service_available = False` bedeutet, dass innerhalb des 60-Minuten-Analysehorizonts und des maximalen Gehbereichs keine geeignete Busabfahrt erreichbar ist. In diesem Fall bleiben Warte- und Zugangszeit `NaN`. Fehlende Werte werden niemals als 0 Minuten interpretiert.
 
