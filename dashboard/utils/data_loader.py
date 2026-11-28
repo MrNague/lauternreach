@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "synthetic_mobility_testdaten.csv"
+DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "synthetic_mobility_testdaten.csv"
+DATA_ENV_VAR = "LAUTERNREACH_DATA_PATH"
 CONTRACT_COLUMNS = (
     "cell_id",
     "latitude",
@@ -47,6 +49,9 @@ def validate_data(data: pd.DataFrame) -> None:
         raise ValueError("Zell-IDs dürfen nicht leer sein.")
     if data["date"].astype("string").str.strip().eq("").any():
         raise ValueError("Datumsangaben dürfen nicht leer sein.")
+    parsed_dates = pd.to_datetime(data["date"], format="%Y-%m-%d", errors="coerce")
+    if parsed_dates.isna().any():
+        raise ValueError("date muss ein gültiges Datum im Format JJJJ-MM-TT enthalten.")
 
     if not pd.api.types.is_bool_dtype(data["service_available"]):
         raise ValueError("service_available muss als boolescher Wert vorliegen.")
@@ -99,10 +104,11 @@ def validate_data(data: pd.DataFrame) -> None:
 
 
 def load_data(path: str | Path | None = None) -> pd.DataFrame:
-    """Lädt den ausdrücklich synthetischen CSV-Datensatz und validiert seine Spalten."""
-    file_path = Path(path) if path is not None else DATA_PATH
+    """Lädt eine CSV-Datei; ohne Pfadvariable werden synthetische Testdaten verwendet."""
+    configured_path = path or os.getenv(DATA_ENV_VAR)
+    file_path = Path(configured_path) if configured_path else DEFAULT_DATA_PATH
     if not file_path.exists():
-        raise FileNotFoundError(f"Synthetische Testdaten nicht gefunden: {file_path}")
+        raise FileNotFoundError(f"Daten-Datei nicht gefunden: {file_path}")
 
     data = pd.read_csv(file_path, dtype={"cell_id": "string", "date": "string"})
     for column in NUMERIC_COLUMNS:
