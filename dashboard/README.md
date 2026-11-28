@@ -22,7 +22,7 @@ Streamlit öffnet die lokale Anwendung üblicherweise unter http://localhost:850
 
 Die Anwendung sucht standardmäßig automatisch nach:
 
-`data/processed/accessibility_kl.parquet`
+`data/processed/after_dark_kl.parquet`
 
 Lege die vom Data-Engineering-Team bereitgestellte Datei unter diesem Pfad im Projekt-Root ab. Ist sie vorhanden, wird sie automatisch gegenüber den synthetischen Testdaten bevorzugt. Alternativ lässt sich ein abweichender Pfad setzen:
 
@@ -36,10 +36,11 @@ Der finale Data Contract wird unverändert eingelesen:
 - `walking_time_min`, `waiting_time_min`, `access_time_min`, `service_available`
 - `nearest_stop_id`, `nearest_stop_name`, `distance_method`
 - `reference_access_min`, `after_dark_gap_min`
+- `reference_available`, `reference_time`, `newly_affected`, `already_affected`, `improved`, `remains_accessible`, `lost_service` (im erweiterten After-Dark-Release)
 
 Die Release-Prüfung erwartet 156.888 Zeilen, 2.179 Zellen, insgesamt 99.625 Einwohner, die drei Tage 27.–29. November 2026 und alle 24 Stunden pro Tag. `reference_access_min` muss der Zugangszeit um 12:00 Uhr desselben Tages entsprechen.
 
-Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominent bei einem festen 25-Minuten-Grenzwert. Diese drei Kennzahlen werden aus der Parquet-Datei neu berechnet und nicht als feste Werte in die Oberfläche geschrieben.
+Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominent bei einem festen 25-Minuten-Grenzwert. Die After-Dark-Übergangskarte nutzt bei diesem Grenzwert die expliziten Flags aus `after_dark_kl.parquet`: `remains_accessible`, `newly_affected`, `already_affected` und `improved`. Für andere interaktive Grenzwerte werden die Übergänge aus den Zugangszeiten neu berechnet, da die gelieferten Flags den festen 25-Minuten-Vergleich abbilden. Die Kennzahlen und Kartenstatus werden nicht als feste Werte in die Oberfläche geschrieben.
 
 **Distanzmethode:** Die erste Analyseversion verwendet Luftlinienentfernungen. Das Dashboard kennzeichnet diese Einschränkung explizit; die netzwerkbasierte Analyse folgt später.
 
