@@ -75,8 +75,8 @@ def main() -> None:
     else:
         source_name = Path(configured_data_path).name
         st.info(
-            f"Datengrundlage: **{source_name}** · Externe CSV-Datei aus der abgestimmten "
-            "Datenpipeline. Bitte Quelle und Zeitraum vor der Präsentation prüfen."
+            f"Datengrundlage: **{source_name}** · Externe CSV-Datei. Bitte Herkunft, "
+            "Lizenz und Zeitraum vor der Präsentation prüfen."
         )
 
     filters = render_sidebar(data, synthetic=is_synthetic)
