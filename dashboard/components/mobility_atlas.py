@@ -8,10 +8,18 @@ import streamlit as st
 from dashboard.components.charts import render_charts
 from dashboard.components.mobility_map import render_mobility_map
 from dashboard.components.sidebar import format_date_german, render_atlas_filters
-from dashboard.utils.metrics import comparison_by_cell, get_hourly_metrics
+from dashboard.utils.metrics import comparison_by_cell
+from dashboard.utils.performance_cache import get_hourly_metrics_cached
 
 
-def render_mobility_atlas(data: pd.DataFrame, synthetic: bool = False) -> None:
+@st.fragment
+def render_mobility_atlas(
+    data: pd.DataFrame,
+    synthetic: bool = False,
+    data_path: str | None = None,
+    data_mtime_ns: int | None = None,
+    data_size: int | None = None,
+) -> None:
     """Zeigt dieselben Wohngebiete mittags und zur ausgewählten Uhrzeit."""
     st.markdown("## Wo ist der Weg zum Bus schwierig?")
     st.markdown(
@@ -111,7 +119,14 @@ def render_mobility_atlas(data: pd.DataFrame, synthetic: bool = False) -> None:
         "Deshalb zeigen wir Punkte und erfinden keine Gebietsflächen."
     )
 
-    hourly = get_hourly_metrics(data, selected_date, threshold)
+    if data_path is not None and data_mtime_ns is not None and data_size is not None:
+        hourly = get_hourly_metrics_cached(
+            data_path, data_mtime_ns, data_size, selected_date, threshold
+        )
+    else:
+        from dashboard.utils.metrics import get_hourly_metrics
+
+        hourly = get_hourly_metrics(data, selected_date, threshold)
     render_charts(
         hourly,
         comparison,
