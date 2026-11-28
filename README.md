@@ -101,3 +101,16 @@ Verspätungen, individuelle Mobilitätseinschränkungen, vollständige Barrieref
 ## Ziel
 
 LauternReach soll Bürgern, Verkehrsplanern und kommunalen Entscheidungsträgern helfen, räumliche und zeitliche Mobilitätslücken besser zu erkennen.
+## Mobility Lab
+
+LauternReach untersucht zusätzlich hypothetische
+Verbesserungen des bestehenden Busangebots.
+
+- Simulation von 1.890 Fahrtszenarien
+- Bevölkerungsgewichtete Maximum-Coverage-Optimierung
+- Räumlicher Vorher-Nachher-Vergleich
+- Analyse des marginalen und kumulativen Nutzens
+
+Die vollständige Beschreibung der Methodik,
+Ergebnisse und Einschränkungen befindet sich in
+[Mobility Lab](docs/MOBILITY_LAB.md).
