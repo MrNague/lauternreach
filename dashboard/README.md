@@ -2,12 +2,14 @@
 
 ## Lokaler Start auf macOS (Apple Silicon)
 
-Das Dashboard verwendet Python 3.11. Änderungen an pyproject.toml und uv.lock bleiben bis zur Abstimmung im Team unangetastet. Die UI-Abhängigkeiten werden daher für den Start nur temporär über uv bereitgestellt:
+Das Dashboard verwendet Python 3.11. Änderungen an `pyproject.toml` und `uv.lock` bleiben bis zur Abstimmung im Team unangetastet. Die UI-Abhängigkeiten werden daher für den Start nur temporär über `uv` bereitgestellt:
 
 ~~~bash
 uv run --no-project --python 3.11 \
   --with streamlit \
   --with pandas \
+  --with numpy \
+  --with pyarrow \
   --with plotly \
   --with folium \
   --with streamlit-folium \
@@ -16,47 +18,51 @@ uv run --no-project --python 3.11 \
 
 Streamlit öffnet die lokale Anwendung üblicherweise unter http://localhost:8501.
 
-## Eine andere CSV-Datenquelle verwenden
+## Echte Analyseergebnisse laden
 
-Ohne Konfiguration lädt das Dashboard ausschließlich die synthetischen Testdaten. Für eine vom Data-Engineering-Team bereitgestellte CSV-Datei kann der Pfad zur Laufzeit gesetzt werden, ohne den gemeinsamen Data Contract, pyproject.toml oder uv.lock zu verändern:
+Die Anwendung sucht standardmäßig automatisch nach:
+
+`data/processed/accessibility_kl.parquet`
+
+Lege die vom Data-Engineering-Team bereitgestellte Datei unter diesem Pfad im Projekt-Root ab. Ist sie vorhanden, wird sie automatisch gegenüber den synthetischen Testdaten bevorzugt. Alternativ lässt sich ein abweichender Pfad setzen:
 
 ~~~bash
-export LAUTERNREACH_DATA_PATH="/absoluter/pfad/zur/aufbereiteten_datei.csv"
-uv run --no-project --python 3.11 \
-  --with streamlit --with pandas --with plotly --with folium --with streamlit-folium \
-  python -m streamlit run dashboard/app.py
+export LAUTERNREACH_DATA_PATH="/absoluter/pfad/zur/accessibility_kl.parquet"
 ~~~
 
-Die Datei muss die Spalten des vorläufigen Data Contracts enthalten. Die Anwendung validiert Spalten, WGS84-Koordinaten, Datum, Uhrzeit, Einwohnerzahlen, Verfügbarkeitswerte und die Berechnung der Zugangszeit. Bei unvollständigen Zell-Zeit-Kombinationen wird der Day-&-After-Dark-Vergleich bewusst abgebrochen, damit Einwohner nicht stillschweigend aus dem Vergleich verschwinden.
+Der finale Data Contract wird unverändert eingelesen:
+
+- `cell_id`, `latitude`, `longitude`, `population`, `date`, `hour`
+- `walking_time_min`, `waiting_time_min`, `access_time_min`, `service_available`
+- `nearest_stop_id`, `nearest_stop_name`, `distance_method`
+- `reference_access_min`, `after_dark_gap_min`
+
+Die Release-Prüfung erwartet 156.888 Zeilen, 2.179 Zellen, insgesamt 99.625 Einwohner, die drei Tage 27.–29. November 2026 und alle 24 Stunden pro Tag. `reference_access_min` muss der Zugangszeit um 12:00 Uhr desselben Tages entsprechen.
+
+Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominent bei einem festen 25-Minuten-Grenzwert. Diese drei Kennzahlen werden aus der Parquet-Datei neu berechnet und nicht als feste Werte in die Oberfläche geschrieben.
+
+**Distanzmethode:** Die erste Analyseversion verwendet Luftlinienentfernungen. Das Dashboard kennzeichnet diese Einschränkung explizit; die netzwerkbasierte Analyse folgt später.
+
+**Kein Angebot:** `service_available = False` bedeutet, dass innerhalb des 60-Minuten-Analysehorizonts und des maximalen Gehbereichs keine geeignete Busabfahrt erreichbar ist. In diesem Fall bleiben Warte- und Zugangszeit `NaN`. Fehlende Werte werden niemals als 0 Minuten interpretiert.
+
+Ohne die echte Parquet-Datei nutzt die Anwendung weiterhin den synthetischen UI-Fallback. Dieser wird in der Oberfläche klar gekennzeichnet und darf nicht als reale Analyse präsentiert werden.
 
 ## Kartengrundlage
 
 Die interaktive Karte verwendet die Standard-Kacheln von OpenStreetMap. Folium zeigt die erforderliche Quellenangabe automatisch auf der Karte an. Für die Hackathon-Demo ist die normale interaktive Ansicht vorgesehen: keine automatischen Kachel-Downloads, kein Vorladen ganzer Stadtgebiete und keine Offline-Karten. Bei einer öffentlichen oder stark genutzten Bereitstellung müssen die [OpenStreetMap Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) und deren Kapazitätsgrenzen beachtet werden; für höheren Traffic ist ein geeigneter Kachelanbieter oder ein eigener Tile-Server zu wählen.
 
-Um wieder die synthetische Demo zu starten, die Variable entfernen:
-
-~~~bash
-unset LAUTERNREACH_DATA_PATH
-~~~
-
 ## Tests
 
 ~~~bash
 uv run --no-project --python 3.11 \
-  --with pytest --with pandas --with numpy \
+  --with pytest --with pandas --with numpy --with pyarrow \
   --with folium --with streamlit --with streamlit-folium \
   python -m pytest tests/dashboard -q
 ~~~
 
-## Testdaten und Datenschnittstelle
-
-dashboard/data/synthetic_mobility_testdaten.csv enthält ausschließlich künstlich erzeugte Testdaten. Die Spalten entsprechen unverändert dem vorläufigen Data Contract. Die Daten dürfen nicht als reale Zensus-, GTFS- oder Echtzeitdaten interpretiert werden.
-
-Für Zellen ohne Abfahrtangebot sind waiting_time_min, access_time_min und after_dark_gap_min leer. Das Dashboard stellt diese Fälle als „Kein Angebot“ dar und verwechselt sie nicht mit null Minuten. Fehlende Werte bei ansonsten vorhandenem Angebot werden separat als „Keine Daten“ dargestellt.
-
 ## Implementierungsnotizen
 
 - Die synthetischen Punkte sind illustrative Zellmittelpunkte und keine amtlichen Gebietsgeometrien.
-- Die Tagesreferenz ist der nächstgelegene vorhandene Zeitpunkt zu 12:00 Uhr.
-- Die Grenzwerte 15, 25 und 40 Minuten sind illustrative Filterparameter.
-- Vor Änderungen an pyproject.toml, uv.lock oder dem Data Contract ist eine Abstimmung mit dem Data-Engineering-Team erforderlich.
+- Die Tagesreferenz des finalen Releases ist exakt 12:00 Uhr desselben Kalendertags.
+- Der primäre After-Dark-Highlight-Vergleich bleibt bei 25 Minuten, auch wenn der interaktive Filter geändert wird.
+- Vor Änderungen am finalen Data Contract oder an den gemeinsam verwalteten Projektabhängigkeiten ist eine Abstimmung mit dem Data-Engineering-Team erforderlich.
