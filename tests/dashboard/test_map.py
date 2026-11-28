@@ -68,3 +68,19 @@ def test_map_uses_openstreetmap_tiles_without_cartodb_warning():
 
     assert "tile.openstreetmap.org" in rendered_map
     assert not any("CartoDB tiles now require an API key" in str(item.message) for item in caught)
+
+
+
+def test_day_and_evening_comparison_maps_use_the_same_geographic_extent():
+    data = load_data()
+    first_date = data["date"].iloc[0]
+    day = data.loc[(data["date"] == first_date) & (data["hour"] == 12)]
+    evening = data.loc[(data["date"] == first_date) & (data["hour"] == 20)]
+
+    day_html = create_mobility_map(day).get_root().render()
+    evening_html = create_mobility_map(evening).get_root().render()
+
+    def bounds_configuration(rendered_html):
+        return rendered_html.split("fitBounds(", 1)[1].split(");", 1)[0]
+
+    assert bounds_configuration(day_html) == bounds_configuration(evening_html)
