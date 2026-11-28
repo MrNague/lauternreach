@@ -141,8 +141,8 @@ def create_mobility_map(
           Uhrzeit: {int(row['hour']):02d}:00 Uhr<br>
           {transition_details}
           Fußweg bis zur Haltestelle: {_display_minutes(row['walking_time_min'])}<br>
-          Warten bis zur Abfahrt: {waiting}<br>
-          Zeit bis zum Einstieg: <strong>{access}</strong><br>
+          Wartezeit: {waiting} (bis zur passenden Abfahrt)<br>
+          Zugangszeit: <strong>{access}</strong> (bis zum Einstieg in den Bus)<br>
           Angebot: {status}<br>
           Nächste Haltestelle: {stop_label}{stop_id_label}<br>
           <span style="color:#718096;font-size:10px;">Interne Gebietsreferenz: {html.escape(str(row['cell_id']))}</span><br>
