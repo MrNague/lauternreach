@@ -94,7 +94,11 @@ def create_mobility_map(
           Gehzeit: {_display_minutes(row['walking_time_min'])}<br>
           Wartezeit: {waiting}<br>
           Zugangszeit: <strong>{access}</strong><br>
-          Angebot: {status}
+          Referenz um 12:00 Uhr: {_display_minutes(row.get("reference_access_min"))}<br>
+          Veränderung zur Referenz: {_display_minutes(row.get("after_dark_gap_min"))}<br>
+          Angebot: {status}<br>
+          Nächste Haltestelle: {stop_label}{stop_id_label}<br>
+          Distanzmethode: {method_label}
         </div>
         """
         folium.CircleMarker(
