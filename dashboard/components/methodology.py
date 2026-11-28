@@ -7,12 +7,37 @@ import plotly.express as px
 import streamlit as st
 
 from dashboard.utils.data_loader import distance_method_description, distance_method_label
+from dashboard.utils.metrics import calculate_kpis
 
 
 INK = "#102B40"
 BLUE = "#286C9F"
 GREEN = "#398778"
 AMBER = "#D9AA53"
+
+
+def build_threshold_sensitivity(data: pd.DataFrame) -> pd.DataFrame:
+    """Berechnet die Wirkung der drei Zeitlimits mit der bestehenden KPI-Funktion."""
+    rows: list[dict[str, object]] = []
+    for day, hour, label in (
+        ("2026-11-27", 12, "Freitag · 12 Uhr"),
+        ("2026-11-27", 23, "Freitag · 23 Uhr"),
+    ):
+        snapshot = data.loc[
+            (data["date"].astype(str) == day) & (data["hour"] == hour)
+        ]
+        if snapshot.empty:
+            continue
+        for threshold in (15, 25, 40):
+            metrics = calculate_kpis(snapshot, threshold)
+            rows.append(
+                {
+                    "Zeitpunkt": label,
+                    "Zeitlimit": f"{threshold} Minuten",
+                    "Betroffene Einwohner": int(metrics["affected_population"]),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def render_methodology(data: pd.DataFrame) -> None:
@@ -93,6 +118,48 @@ def render_methodology(data: pd.DataFrame) -> None:
         "aus als das Luftlinienmodell. Der Vergleich zeigt, warum eine gerade Linie "
         "die tatsächlichen Wege nicht vollständig abbildet."
     )
+
+    st.markdown("### Wie verändert sich das Ergebnis mit dem Zeitlimit?")
+    threshold_sensitivity = build_threshold_sensitivity(data)
+    if not threshold_sensitivity.empty:
+        threshold_chart = px.bar(
+            threshold_sensitivity,
+            x="Zeitlimit",
+            y="Betroffene Einwohner",
+            color="Zeitpunkt",
+            barmode="group",
+            text="Betroffene Einwohner",
+            color_discrete_map={
+                "Freitag · 12 Uhr": GREEN,
+                "Freitag · 23 Uhr": AMBER,
+            },
+            labels={
+                "Zeitlimit": "Zeit bis zur passenden Busabfahrt",
+                "Betroffene Einwohner": "Einwohner außerhalb des Zeitlimits",
+                "Zeitpunkt": "Wann?",
+            },
+        )
+        threshold_chart.update_traces(
+            texttemplate="%{y:,.0f}", textposition="outside", cliponaxis=False
+        )
+        threshold_chart.update_layout(
+            height=360,
+            margin={"l": 8, "r": 16, "t": 28, "b": 10},
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font={"family": "Arial, sans-serif", "color": INK, "size": 12},
+            yaxis={"rangemode": "tozero", "gridcolor": "#E4EAF0"},
+            xaxis={"showgrid": False},
+            legend_title_text="",
+        )
+        st.plotly_chart(threshold_chart, use_container_width=True)
+        st.caption(
+            "Diese Gegenüberstellung wird live aus den geladenen Analyseergebnissen "
+            "und derselben KPI-Funktion wie die übrigen Kennzahlen berechnet. "
+            "15, 25 und 40 Minuten sind gewählte Vergleichswerte, keine amtlichen Standards."
+        )
+    else:
+        st.info("Für den Freitag liegen nicht alle benötigten Zeitpunkte zur Zeitlimit-Analyse vor.")
 
     st.markdown("### Wie stabil sind die Ergebnisse?")
     sensitivity = pd.DataFrame(
