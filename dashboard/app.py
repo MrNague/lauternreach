@@ -68,10 +68,14 @@ def apply_styles() -> None:
           h1 {font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 780;}
           h2 {font-size: clamp(1.45rem, 2.2vw, 2rem); font-weight: 730;}
           h3 {font-size: 1.16rem; font-weight: 700;}
-          p, li, label, .stCaption {
-            color: var(--lr-ink);
+          p, li, label, .stCaption,
+          [data-testid="stCaptionContainer"],
+          [data-testid="stCaptionContainer"] p {
+            color: var(--lr-muted) !important;
             line-height: 1.55;
+            opacity: 1 !important;
           }
+          .stMarkdown p {color: var(--lr-ink);}
           .lr-brand {
             display: flex; justify-content: space-between; align-items: flex-end;
             gap: 1rem; padding: .35rem 0 1.1rem;
