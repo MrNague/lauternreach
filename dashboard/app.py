@@ -21,8 +21,7 @@ from dashboard.utils.metrics import get_hourly_metrics
 
 
 st.set_page_config(
-    page_title="LauternReach | Urban Mobility Intelligence",
-    page_icon="🚌",
+    page_title="LauternReach | Mobilitätsanalyse Kaiserslautern",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -158,7 +157,7 @@ def render_header(method_label: str) -> None:
         f"""
         <div class="lr-brand">
           <div>
-            <div class="lr-eyebrow">Urban Mobility Intelligence</div>
+            <div class="lr-eyebrow">Mobilität in Kaiserslautern</div>
             <h1>LauternReach</h1>
             <p>Mobilitätslücken erkennen. Auswirkungen verstehen. Verbesserungen prüfen.</p>
           </div>
@@ -303,7 +302,7 @@ def main() -> None:
     sections = [
         "01 · Überblick",
         "02 · Mobilitätsatlas",
-        "03 · Mobility Lab",
+        "03 · Verbesserungen",
         "04 · Methodik & Daten",
     ]
     selected_section = st.radio(
