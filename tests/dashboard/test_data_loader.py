@@ -5,7 +5,6 @@ import pytest
 
 from dashboard.utils.data_loader import (
     CONTRACT_COLUMNS,
-    DEFAULT_PROCESSED_DATA_PATH,
     DEFAULT_SYNTHETIC_DATA_PATH,
     load_data,
     validate_data,
@@ -172,7 +171,7 @@ def test_release_dataset_validation_accepts_the_promised_72_snapshots():
     validate_release_dataset(release)
 
 
-def test_release_dataset_validation_rejects_wrong_population_total():
+def test_release_dataset_validation_rejects_incomplete_release():
     from dashboard.utils.data_loader import validate_release_dataset
 
     # Build only the population aggregation input shape and verify that the
@@ -198,3 +197,21 @@ def test_real_parquet_path_is_preferred_when_present(tmp_path, monkeypatch):
     monkeypatch.delenv("LAUTERNREACH_DATA_PATH", raising=False)
 
     assert data_loader.resolve_data_path() == parquet_path
+
+
+
+def test_distance_method_label_identifies_straight_line_calculation():
+    from dashboard.utils.data_loader import distance_method_label
+
+    frame = pd.DataFrame(
+        {"distance_method": ["haversine", "haversine"]}
+    )
+
+    assert distance_method_label(frame) == "Luftlinienentfernung (erste Version)"
+
+
+def test_zero_population_grid_cells_are_allowed():
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
+    data.loc[data.index[0], "population"] = 0
+
+    validate_data(data)
