@@ -1,4 +1,4 @@
-"""Filter für Datum, Tageszeit, Analyseansicht und Zugangszeitgrenze."""
+"""Leicht verständliche Filter für die Erkundung im Mobilitätsatlas."""
 
 from __future__ import annotations
 
@@ -6,67 +6,98 @@ import pandas as pd
 import streamlit as st
 
 
-def render_sidebar(data: pd.DataFrame, synthetic: bool = True) -> dict[str, object]:
-    """Zeigt nur Tage und Uhrzeiten an, für die tatsächlich Datensätze vorliegen."""
-    st.sidebar.title("Analysefilter")
-    st.sidebar.caption("Alle Ansichten werden aus denselben Filterwerten aktualisiert.")
+DEFAULT_ANALYSIS_DATE = "2026-11-27"
+DEFAULT_ANALYSIS_HOUR = 23
 
-    dates = sorted(data["date"].dropna().astype(str).unique().tolist())
-    selected_date = st.sidebar.selectbox(
-        "Analysierter Tag",
-        dates,
-        format_func=lambda value: pd.to_datetime(value).strftime("%d.%m.%Y"),
-    )
-    day_data = data.loc[data["date"].astype(str) == selected_date]
-    hours = sorted(day_data["hour"].dropna().astype(int).unique().tolist())
+
+def choose_default_date(dates: list[str]) -> str:
+    """Bevorzugt den Freitags-Datensatz des Releases, falls vorhanden."""
+    if not dates:
+        raise ValueError("Für die Analyse sind keine Tage verfügbar.")
+    return DEFAULT_ANALYSIS_DATE if DEFAULT_ANALYSIS_DATE in dates else dates[0]
+
+
+def choose_default_hour(hours: list[int], preferred: int = DEFAULT_ANALYSIS_HOUR) -> int:
+    """Wählt 23 Uhr, sonst die zeitlich nächstgelegene verfügbare Stunde."""
     if not hours:
-        raise ValueError("Für den ausgewählten Tag gibt es keine gültigen Uhrzeiten.")
+        raise ValueError("Für den ausgewählten Tag sind keine Uhrzeiten verfügbar.")
+    return preferred if preferred in hours else min(hours, key=lambda hour: abs(hour - preferred))
 
-    quick_targets = {"Morgen": 8, "Mittag": 12, "Abend": 20, "Nacht": 23}
-    quick_label = st.sidebar.selectbox("Schnellwahl", list(quick_targets), index=3)
-    target_hour = min(hours, key=lambda value: abs(value - quick_targets[quick_label]))
 
-    previous_date = st.session_state.get("_dashboard_date")
-    previous_quick = st.session_state.get("_dashboard_quick")
-    current_hour = st.session_state.get("dashboard_hour")
-    if (
-        previous_date != selected_date
-        or previous_quick != quick_label
-        or current_hour not in hours
-    ):
-        st.session_state["dashboard_hour"] = target_hour
-    st.session_state["_dashboard_date"] = selected_date
-    st.session_state["_dashboard_quick"] = quick_label
+def render_atlas_filters(data: pd.DataFrame) -> dict[str, object]:
+    """Zeigt Datum, Tageszeit und Zeitgrenze direkt über dem Atlas."""
+    dates = sorted(data["date"].dropna().astype(str).unique().tolist())
+    default_date = choose_default_date(dates)
 
-    selected_hour = st.sidebar.select_slider(
-        "Uhrzeit",
-        options=hours,
-        format_func=lambda value: f"{value:02d}:00 Uhr",
-        key="dashboard_hour",
-    )
-
-    threshold = st.sidebar.radio(
-        "Maximal akzeptierte Zugangszeit",
-        options=[15, 25, 40],
-        index=1,
-        format_func=lambda value: f"{value} Minuten",
-    )
-    mode = st.sidebar.radio(
-        "Ansicht",
-        options=["Tagesanalyse", "Day & After Dark"],
-        index=1,
-    )
-
-    st.sidebar.divider()
-    if synthetic:
-        st.sidebar.caption(
-            "Hinweis: Die angezeigten Werte sind synthetische Testdaten und dienen nur der UI-Entwicklung."
+    st.markdown("### Was möchtest du erkunden?")
+    with st.container(border=True):
+        date_column, period_column, hour_column, threshold_column = st.columns(
+            [1.25, 1, 1.5, 1.1], gap="medium"
         )
-    else:
-        st.sidebar.caption("Echte Parquet-Analyse · 27.–29.11.2026 · Luftlinienentfernung (erste Version).")
+        with date_column:
+            selected_date = st.selectbox(
+                "Tag",
+                dates,
+                index=dates.index(default_date),
+                format_func=lambda value: pd.to_datetime(value).strftime("%A, %d.%m.%Y"),
+                key="atlas_date",
+            )
+
+        day_data = data.loc[data["date"].astype(str) == selected_date]
+        hours = sorted(day_data["hour"].dropna().astype(int).unique().tolist())
+        if not hours:
+            raise ValueError("Für den ausgewählten Tag gibt es keine gültigen Uhrzeiten.")
+
+        quick_targets = {
+            "Morgen": 8,
+            "Mittag": 12,
+            "Abend": 20,
+            "Später Abend": 23,
+        }
+        with period_column:
+            period = st.selectbox(
+                "Tageszeit",
+                list(quick_targets),
+                index=3,
+                key="atlas_period",
+            )
+        target_hour = choose_default_hour(hours, quick_targets[period])
+
+        previous_date = st.session_state.get("_atlas_previous_date")
+        previous_period = st.session_state.get("_atlas_previous_period")
+        current_hour = st.session_state.get("atlas_hour")
+        if (
+            previous_date != selected_date
+            or previous_period != period
+            or current_hour not in hours
+        ):
+            st.session_state["atlas_hour"] = target_hour
+        st.session_state["_atlas_previous_date"] = selected_date
+        st.session_state["_atlas_previous_period"] = period
+
+        with hour_column:
+            selected_hour = st.select_slider(
+                "Uhrzeit",
+                options=hours,
+                format_func=lambda value: f"{value:02d}:00 Uhr",
+                key="atlas_hour",
+            )
+        with threshold_column:
+            threshold = st.radio(
+                "Zeitlimit",
+                [15, 25, 40],
+                index=1,
+                horizontal=True,
+                format_func=lambda value: f"{value} Min.",
+                key="atlas_threshold",
+            )
+
     return {
         "date": selected_date,
         "hour": int(selected_hour),
         "threshold": int(threshold),
-        "mode": mode,
     }
+
+
+# Backwards-compatible name for any existing dashboard imports.
+render_sidebar = render_atlas_filters

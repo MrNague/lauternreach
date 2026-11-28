@@ -1,7 +1,8 @@
-"""Interaktive Folium-Karte mit bewusst gekennzeichneten synthetischen Zellpunkten."""
+"""Interaktive Karte mit verständlichen Angaben zu Wohngebieten."""
 
 from __future__ import annotations
 
+import html
 import math
 
 import folium
@@ -14,66 +15,68 @@ CENTER = (49.4401, 7.7491)
 
 
 TRANSITION_COLORS = {
-    "Weiterhin erreichbar": "#238b57",
-    "Neu betroffen": "#c74747",
-    "Bereits betroffen": "#343a40",
-    "Verbesserte Erreichbarkeit": "#2878b5",
-    "Keine Daten": "#cbd2d9",
+    "Weiterhin erreichbar": "#398778",
+    "Neu betroffen": "#C65C4C",
+    "Bereits betroffen": "#536273",
+    "Verbesserte Erreichbarkeit": "#286C9F",
+    "Keine Daten": "#CBD5E1",
 }
 
 
 def _status_color(row: pd.Series) -> str:
-    """Ordnet Zugangszeiten den vereinbarten illustrativen Kartenklassen zu."""
+    """Ordnet Zugangszeiten den vereinbarten Zeitklassen zu."""
     if not bool(row["service_available"]):
-        return "#343a40"  # Kein Angebot
+        return "#536273"
     value = row["access_time_min"]
     if pd.isna(value):
-        return "#cbd2d9"  # Fehlende Daten
+        return "#CBD5E1"
     if value <= 15:
-        return "#238b57"
+        return "#398778"
     if value <= 25:
-        return "#e4bd32"
+        return "#D9AA53"
     if value <= 40:
-        return "#e17b28"
-    return "#c74747"
+        return "#C9825D"
+    return "#C65C4C"
 
 
 def _transition_color(row: pd.Series) -> str:
-    """Färbt Zellen nach ihrer Veränderung gegenüber der Tagesreferenz."""
-    return TRANSITION_COLORS.get(str(row.get("transition_status", "Keine Daten")), "#cbd2d9")
+    """Färbt Gebiete nach ihrer Veränderung gegenüber der Tagesreferenz."""
+    return TRANSITION_COLORS.get(
+        str(row.get("transition_status", "Keine Daten")), "#CBD5E1"
+    )
 
 
 def _display_minutes(value: object) -> str:
-    return "Keine Daten" if pd.isna(value) else f"{float(value):.1f} Min."
+    return "Keine Daten" if pd.isna(value) else f"{float(value):.1f} Min.".replace(".", ",")
 
 
 def _add_legend(map_object: folium.Map, transition: bool = False) -> None:
-    """Ergänzt eine kompakte Legende für Zeitklassen oder After-Dark-Übergänge."""
+    """Ergänzt eine kurze Legende in Alltagssprache."""
     if transition:
         legend = """
         <div style="position:fixed; bottom:22px; left:22px; z-index:9999;
-          background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px;
-          box-shadow:0 1px 5px rgba(0,0,0,.15); font:12px/1.6 Arial,sans-serif; color:#1f2937;">
-          <strong>Veränderung seit 12:00 Uhr</strong><br>
-          <span style="color:#238b57">●</span> Weiterhin erreichbar<br>
-          <span style="color:#c74747">●</span> Neu betroffen<br>
-          <span style="color:#343a40">●</span> Bereits betroffen<br>
-          <span style="color:#2878b5">●</span> Verbesserte Erreichbarkeit<br>
-          <span style="color:#cbd2d9">●</span> Keine Daten
+          background:#fff; border:1px solid #D8E1E9; border-radius:9px; padding:10px 12px;
+          box-shadow:0 1px 5px rgba(16,43,64,.12); font:12px/1.65 Arial,sans-serif; color:#102B40;">
+          <strong>Was hat sich seit 12 Uhr verändert?</strong><br>
+          <span style="color:#398778">●</span> Weiterhin gut erreichbar<br>
+          <span style="color:#C65C4C">●</span> Neu schwerer erreichbar<br>
+          <span style="color:#536273">●</span> Schon mittags schwer erreichbar<br>
+          <span style="color:#286C9F">●</span> Zugang hat sich verbessert<br>
+          <span style="color:#CBD5E1">●</span> Keine verlässlichen Angaben
         </div>
         """
     else:
         legend = """
         <div style="position:fixed; bottom:22px; left:22px; z-index:9999;
-          background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px;
-          box-shadow:0 1px 5px rgba(0,0,0,.15); font:12px/1.6 Arial,sans-serif; color:#1f2937;">
-          <strong>Zugangszeit</strong><br>
-          <span style="color:#238b57">●</span> bis 15 Min.<br>
-          <span style="color:#e4bd32">●</span> über 15 bis 25 Min.<br>
-          <span style="color:#e17b28">●</span> über 25 bis 40 Min.<br>
-          <span style="color:#c74747">●</span> über 40 Min.<br>
-          <span style="color:#343a40">●</span> Kein Angebot (60 Min.)<br>
-          <span style="color:#cbd2d9">●</span> Keine Daten
+          background:#fff; border:1px solid #D8E1E9; border-radius:9px; padding:10px 12px;
+          box-shadow:0 1px 5px rgba(16,43,64,.12); font:12px/1.65 Arial,sans-serif; color:#102B40;">
+          <strong>Zeit bis zu einer Busabfahrt</strong><br>
+          <span style="color:#398778">●</span> Bis 15 Minuten<br>
+          <span style="color:#D9AA53">●</span> 16 bis 25 Minuten<br>
+          <span style="color:#C9825D">●</span> 26 bis 40 Minuten<br>
+          <span style="color:#C65C4C">●</span> Mehr als 40 Minuten<br>
+          <span style="color:#536273">●</span> Keine passende Abfahrt<br>
+          <span style="color:#CBD5E1">●</span> Keine Angaben
         </div>
         """
     map_object.get_root().html.add_child(folium.Element(legend))
@@ -82,29 +85,30 @@ def _add_legend(map_object: folium.Map, transition: bool = False) -> None:
 def create_mobility_map(
     data: pd.DataFrame,
     height: int = 540,
-    synthetic: bool = True,
+    synthetic: bool = False,
     transition: bool = False,
 ) -> folium.Map:
-    """Erzeugt eine interaktive Karte für einen Tag und einen Zeitpunkt."""
+    """Erzeugt eine interaktive Karte für einen Zeitpunkt oder den Tagesvergleich."""
     map_object = folium.Map(
         location=CENTER,
         zoom_start=13,
-        # OpenStreetMap's standard tile layer avoids the Carto basemap API-key warning.
         tiles="OpenStreetMap",
         control_scale=True,
         prefer_canvas=True,
     )
 
     for _, row in data.iterrows():
+        available = bool(row["service_available"])
         status = (
-            "Angebot verfügbar"
-            if bool(row["service_available"])
-            else "Kein Abfahrtangebot im 60-Minuten-Horizont"
+            "Passende Abfahrt innerhalb von 60 Minuten nicht gefunden"
+            if not available
+            else "Passende Abfahrt vorhanden"
         )
         waiting = _display_minutes(row["waiting_time_min"])
         access = _display_minutes(row["access_time_min"])
-        population_label = f"{int(row['population']):,}".replace(",", ".")
-        cell_title = "Synthetische Zelle" if synthetic else "Bevölkerungszelle"
+        population = int(row["population"])
+        population_label = f"{population:,}".replace(",", ".")
+        area_label = "Synthetisches Testgebiet" if synthetic else "Wohngebiet"
         stop_name = row.get("nearest_stop_name")
         stop_id = row.get("nearest_stop_id")
         method = row.get("distance_method")
@@ -114,58 +118,59 @@ def create_mobility_map(
             else "Keine Haltestelle angegeben"
         )
         stop_id_label = (
-            f" ({stop_id})" if pd.notna(stop_id) and str(stop_id).strip() else ""
+            f" ({html.escape(str(stop_id))})"
+            if pd.notna(stop_id) and str(stop_id).strip()
+            else ""
         )
-        method_label = str(method) if pd.notna(method) else "Nicht angegeben"
+        method_label = html.escape(str(method)) if pd.notna(method) else "Nicht angegeben"
+        stop_label = html.escape(stop_label)
         transition_label = str(row.get("transition_status", "Keine Daten"))
         transition_details = (
-            f"Veränderung seit 12:00 Uhr: <strong>{transition_label}</strong><br>"
+            f"Veränderung seit 12:00 Uhr: <strong>{html.escape(transition_label)}</strong><br>"
             if transition
             else ""
         )
         popup_html = f"""
-        <div style="font-family:Arial,sans-serif; min-width:190px; color:#172b4d">
-          <strong>{cell_title} {row['cell_id']}</strong><br>
-          Einwohner: {population_label}<br>
+        <div style="font-family:Arial,sans-serif; min-width:205px; color:#102B40; line-height:1.55;">
+          <strong>{area_label}</strong><br>
+          Einwohner: <strong>{population_label}</strong><br>
           Uhrzeit: {int(row['hour']):02d}:00 Uhr<br>
           {transition_details}
-          Gehzeit: {_display_minutes(row['walking_time_min'])}<br>
-          Wartezeit: {waiting}<br>
-          Zugangszeit: <strong>{access}</strong><br>
-          Referenz um 12:00 Uhr: {_display_minutes(row.get("reference_access_min"))}<br>
-          Veränderung zur Referenz: {_display_minutes(row.get("after_dark_gap_min"))}<br>
+          Fußweg bis zur Haltestelle: {_display_minutes(row['walking_time_min'])}<br>
+          Warten bis zur Abfahrt: {waiting}<br>
+          Zeit bis zum Einstieg: <strong>{access}</strong><br>
           Angebot: {status}<br>
           Nächste Haltestelle: {stop_label}{stop_id_label}<br>
-          Distanzmethode: {method_label}
+          <span style="color:#718096;font-size:10px;">Interne Gebietsreferenz: {html.escape(str(row['cell_id']))}</span><br>
+          <span style="color:#718096;font-size:10px;">Berechnung: {method_label}</span>
         </div>
         """
         marker_color = _transition_color(row) if transition else _status_color(row)
         tooltip_status = transition_label if transition else status
         folium.CircleMarker(
             location=(float(row["latitude"]), float(row["longitude"])),
-            radius=max(6, min(12, 5 + math.sqrt(int(row["population"])) / 9)),
+            radius=max(3, min(7, 2.5 + math.sqrt(population) / 30)),
             color=marker_color,
-            weight=1.5,
+            weight=1,
             fill=True,
             fill_color=marker_color,
             fill_opacity=0.82,
-            tooltip=f"{row['cell_id']} · {access} · {tooltip_status}",
-            popup=folium.Popup(popup_html, max_width=260),
+            tooltip=f"{population_label} Einwohner · {access} · {tooltip_status}",
+            popup=folium.Popup(popup_html, max_width=290),
         ).add_to(map_object)
 
     _add_legend(map_object, transition=transition)
     folium.map.Marker(
         CENTER,
         icon=folium.DivIcon(
-            html='<div style="font-size:11px;font-weight:700;color:#173b63;'
+            html='<div style="font-size:11px;font-weight:700;color:#102B40;'
             'text-shadow:1px 1px white">Kaiserslautern · Stadtzentrum</div>',
             icon_size=(180, 18),
             icon_anchor=(0, -10),
         ),
     ).add_to(map_object)
 
-    # Fit both comparison maps to their cell coordinates. Since cells are stable
-    # across hours, the daytime and evening maps now open at the same extent.
+    # Identische Zellkoordinaten ergeben in allen Zeitständen denselben Kartenausschnitt.
     locations = data[["latitude", "longitude"]].dropna().astype(float)
     if not locations.empty:
         south = float(locations["latitude"].min())
@@ -191,10 +196,10 @@ def render_mobility_map(
     threshold: int,
     map_key: str,
     height: int = 540,
-    synthetic: bool = True,
+    synthetic: bool = False,
     transition: bool = False,
 ) -> None:
-    """Rendert eine Zeitklassen- oder After-Dark-Übergangskarte."""
+    """Rendert eine Karte mit erklärter Legende und transparentem Datenhinweis."""
     map_object = create_mobility_map(
         data, height=height, synthetic=synthetic, transition=transition
     )
@@ -208,15 +213,14 @@ def render_mobility_map(
     if transition:
         compared_hour = int(data["hour"].iloc[0]) if not data.empty else 0
         st.caption(
-            f"Vergleich: 12:00 mit {compared_hour:02d}:00 Uhr · Grenzwert: {threshold} Min. "
-            "Grün = weiterhin erreichbar · Rot = neu betroffen · Dunkelgrau = bereits betroffen · "
-            "Blau = verbesserte Erreichbarkeit · Hellgrau = keine verlässlichen Vergleichsdaten. "
-            + ("Alle dargestellten Zellpunkte sind synthetisch." if synthetic else "Dargestellt sind die Zellkoordinaten der Analysezellen.")
+            f"Vergleich: 12:00 mit {compared_hour:02d}:00 Uhr · Zeitlimit: {threshold} Minuten. "
+            "Die Farben zeigen, ob ein Gebiet erreichbar blieb, neu betroffen wurde "
+            "oder sich verbessert hat."
         )
     else:
         st.caption(
-            f"Kartenfarben: grün bis 15, gelb bis 25, orange bis 40 und rot über 40 Minuten. "
-            f"Der aktuell gewählte KPI-Grenzwert beträgt {threshold} Minuten. "
-            "Dunkelgrau = keine geeignete Abfahrt im 60-Minuten-Horizont · Hellgrau = fehlende Daten. "
-            + ("Alle dargestellten Zellpunkte sind synthetisch." if synthetic else "Dargestellt sind die Zellkoordinaten der Analysezellen.")
+            f"Die Farben zeigen die modellierte Zeit bis zu einer passenden Busabfahrt. "
+            f"Das gewählte Zeitlimit beträgt {threshold} Minuten."
         )
+    if synthetic:
+        st.caption("Synthetische Beispieldaten – nicht für die Präsentation verwenden.")
