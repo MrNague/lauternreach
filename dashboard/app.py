@@ -91,13 +91,28 @@ def main() -> None:
     else:
         unique_cells = data["cell_id"].nunique()
         residents = int(data.groupby("cell_id", observed=True)["population"].first().sum())
+        after_dark_flags_loaded = all(
+            column in data.columns
+            for column in (
+                "newly_affected",
+                "already_affected",
+                "improved",
+                "remains_accessible",
+            )
+        )
+        after_dark_source_note = (
+            " · Zellbezogene After-Dark-Übergänge geladen"
+            if after_dark_flags_loaded
+            else " · Berechneter Tagesvergleich (Fallback-Datenquelle)"
+        )
         st.info(
             f"**Echte Analysedaten** · 27.–29. November 2026 · "
             f"{len(data):,}".replace(",", ".") + " Datensätze · "
             + f"{unique_cells:,}".replace(",", ".") + " Gitterzellen · "
             + f"{residents:,}".replace(",", ".") + " Einwohner · "
-            + f"**{method_label}** · planmäßige Abfahrtszeiten. "
-            "Die erste Version nutzt Luftlinienentfernungen; vollständige Fußwegenetzwerke "
+            + f"**{method_label}** · planmäßige Abfahrtszeiten"
+            + after_dark_source_note
+            + ". Die erste Version nutzt Luftlinienentfernungen; vollständige Fußwegenetzwerke "
             "sind noch nicht Teil der Analyse."
         )
 
