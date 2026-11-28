@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 import streamlit as st
 
 from dashboard.components.charts import render_charts
@@ -163,7 +165,7 @@ def render_header(method_label: str) -> None:
           </div>
           <div class="lr-location">
             KAISERSLAUTERN<br>
-            <span style="font-weight:500;letter-spacing:0">Berechnung: {method_label}</span>
+            <span style="font-weight:500;letter-spacing:0">Berechnung: {html.escape(method_label)}</span>
           </div>
         </div>
         """,
