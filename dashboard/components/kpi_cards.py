@@ -16,7 +16,11 @@ def render_kpi_cards(current: dict[str, float | int], reference: dict[str, float
         st.metric(
             "Erreichbarkeit",
             f"{current['accessibility_pct']:.1f} %",
-            help=f"Bevölkerungsanteil mit Angebot innerhalb von {threshold} Minuten.",
+            help=(
+                f"Anteil der auswertbaren Einwohner mit verfügbarem Angebot innerhalb "
+                f"von {threshold} Minuten. Einwohner ohne verwertbare Zeitangabe werden "
+                "über die Datenabdeckung separat ausgewiesen."
+            ),
         )
         st.caption(f"Bis {threshold} Min. · Datenabdeckung {coverage:.1f} %")
     with columns[1]:
@@ -37,8 +41,8 @@ def render_kpi_cards(current: dict[str, float | int], reference: dict[str, float
     with columns[3]:
         st.metric(
             "After-Dark-Effekt",
-            f"{change:+.1f} PP",
-            help="Veränderung der Erreichbarkeit gegenüber der Tagesreferenz.",
+            f"{change:+.1f} Pp.",
+            help="Veränderung der Erreichbarkeit gegenüber der Tagesreferenz in Prozentpunkten.",
         )
         st.caption(
             f"{int(additional):,}".replace(",", ".")
