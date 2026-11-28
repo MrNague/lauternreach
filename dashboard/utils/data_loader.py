@@ -94,6 +94,33 @@ def is_synthetic_dataset(data: pd.DataFrame, path: str | Path) -> bool:
     return _is_synthetic_source(Path(path), data)
 
 
+def distance_method_label(data: pd.DataFrame) -> str:
+    """Gibt die Distanzmethodik in verständlicher Sprache aus."""
+    methods = sorted(
+        data["distance_method"].dropna().astype("string").str.strip().unique().tolist()
+    )
+    if not methods:
+        return "Methode nicht angegeben"
+
+    labels = []
+    for method in methods:
+        normalized = method.lower().replace("-", "_").replace(" ", "_")
+        if any(token in normalized for token in ("luft", "straight", "euclid", "haversine", "great_circle", "greatcircle")):
+            label = "Luftlinienentfernung"
+        elif any(token in normalized for token in ("network", "netzwerk", "walking_route", "osrm", "routing")):
+            label = "Netzwerkbasierte Entfernung"
+        elif normalized == "synthetisch":
+            label = "Synthetische Beispieldaten"
+        else:
+            label = method
+        if label not in labels:
+            labels.append(label)
+
+    if labels == ["Luftlinienentfernung"]:
+        return "Luftlinienentfernung (erste Version)"
+    return " / ".join(labels)
+
+
 def validate_data(data: pd.DataFrame) -> None:
     """Prüft Struktur, Datentypen und fachlich zulässige Werte des finalen Contracts."""
     missing_columns = [column for column in CONTRACT_COLUMNS if column not in data.columns]
