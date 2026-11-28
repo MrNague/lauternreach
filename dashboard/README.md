@@ -5,13 +5,13 @@
 Das Dashboard verwendet Python 3.11. Änderungen an pyproject.toml und uv.lock bleiben bis zur Abstimmung im Team unangetastet. Die UI-Abhängigkeiten werden daher für den Start nur temporär über uv bereitgestellt:
 
 ~~~bash
-uv run --python 3.11 \
+uv run --no-project --python 3.11 \
   --with streamlit \
   --with pandas \
   --with plotly \
   --with folium \
   --with streamlit-folium \
-  streamlit run dashboard/app.py
+  python -m streamlit run dashboard/app.py
 ~~~
 
 Streamlit öffnet die lokale Anwendung üblicherweise unter http://localhost:8501.
@@ -22,9 +22,9 @@ Ohne Konfiguration lädt das Dashboard ausschließlich die synthetischen Testdat
 
 ~~~bash
 export LAUTERNREACH_DATA_PATH="/absoluter/pfad/zur/aufbereiteten_datei.csv"
-uv run --python 3.11 \
+uv run --no-project --python 3.11 \
   --with streamlit --with pandas --with plotly --with folium --with streamlit-folium \
-  streamlit run dashboard/app.py
+  python -m streamlit run dashboard/app.py
 ~~~
 
 Die Datei muss die Spalten des vorläufigen Data Contracts enthalten. Die Anwendung validiert Spalten, WGS84-Koordinaten, Datum, Uhrzeit, Einwohnerzahlen, Verfügbarkeitswerte und die Berechnung der Zugangszeit. Bei unvollständigen Zell-Zeit-Kombinationen wird der Day-&-After-Dark-Vergleich bewusst abgebrochen, damit Einwohner nicht stillschweigend aus dem Vergleich verschwinden.
@@ -38,7 +38,7 @@ unset LAUTERNREACH_DATA_PATH
 ## Tests
 
 ~~~bash
-uv run --python 3.11 --with pytest --with pandas pytest tests/dashboard -q
+uv run --no-project --python 3.11 --with pytest --with pandas python -m pytest tests/dashboard -q
 ~~~
 
 ## Testdaten und Datenschnittstelle
