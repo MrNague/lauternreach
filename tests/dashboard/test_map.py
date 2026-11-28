@@ -3,7 +3,7 @@
 import pandas as pd
 
 from dashboard.components.mobility_map import _status_color, create_mobility_map
-from dashboard.utils.data_loader import load_data
+from dashboard.utils.data_loader import DEFAULT_SYNTHETIC_DATA_PATH, load_data
 
 
 def test_map_uses_all_six_accessibility_states():
@@ -27,7 +27,7 @@ def test_map_uses_all_six_accessibility_states():
 
 
 def test_synthetic_map_popups_disclose_synthetic_cells():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 23)]
     rendered_map = create_mobility_map(snapshot, synthetic=True).get_root().render()
 
@@ -38,7 +38,7 @@ def test_synthetic_map_popups_disclose_synthetic_cells():
 
 
 def test_external_map_popups_do_not_call_cells_synthetic():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)]
     rendered_map = create_mobility_map(snapshot, synthetic=False).get_root().render()
 
@@ -47,7 +47,7 @@ def test_external_map_popups_do_not_call_cells_synthetic():
 
 
 def test_map_is_centered_on_kaiserslautern():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 20)]
     rendered_map = create_mobility_map(snapshot).get_root().render()
 
@@ -60,7 +60,7 @@ def test_map_is_centered_on_kaiserslautern():
 def test_map_uses_openstreetmap_tiles_without_cartodb_warning():
     import warnings
 
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -72,7 +72,7 @@ def test_map_uses_openstreetmap_tiles_without_cartodb_warning():
 
 
 def test_day_and_evening_comparison_maps_use_the_same_geographic_extent():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     first_date = data["date"].iloc[0]
     day = data.loc[(data["date"] == first_date) & (data["hour"] == 12)]
     evening = data.loc[(data["date"] == first_date) & (data["hour"] == 20)]
