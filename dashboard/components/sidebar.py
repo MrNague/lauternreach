@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 
-def render_sidebar(data: pd.DataFrame) -> dict[str, object]:
+def render_sidebar(data: pd.DataFrame, synthetic: bool = True) -> dict[str, object]:
     """Zeigt nur Tage und Uhrzeiten an, für die tatsächlich Datensätze vorliegen."""
     st.sidebar.title("Analysefilter")
     st.sidebar.caption("Alle Ansichten werden aus denselben Filterwerten aktualisiert.")
@@ -58,9 +58,12 @@ def render_sidebar(data: pd.DataFrame) -> dict[str, object]:
     )
 
     st.sidebar.divider()
-    st.sidebar.caption(
-        "Hinweis: Die angezeigten Werte sind synthetische Testdaten und dienen nur der UI-Entwicklung."
-    )
+    if synthetic:
+        st.sidebar.caption(
+            "Hinweis: Die angezeigten Werte sind synthetische Testdaten und dienen nur der UI-Entwicklung."
+        )
+    else:
+        st.sidebar.caption("Datenquelle: konfigurierte CSV-Datei aus der Datenpipeline.")
     return {
         "date": selected_date,
         "hour": int(selected_hour),
