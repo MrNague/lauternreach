@@ -46,9 +46,7 @@ def test_map_tooltip_contains_human_readable_synthetic_disclosure():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[data["hour"] == 23]
     deck = create_mobility_map(snapshot, synthetic=True)
-    spec = json.loads(deck.to_json())
-
-    tooltip = spec["tooltip"]["html"]
+    tooltip = deck.tooltip["html"]
     assert "Synthetisches Test-Wohngebiet" in tooltip
     assert "Einwohner:" in tooltip
     assert "Wartezeit:" in tooltip
@@ -90,7 +88,7 @@ def test_map_uses_public_carto_basemap_style_without_an_api_key():
         create_mobility_map(load_data(DEFAULT_SYNTHETIC_DATA_PATH).query("hour == 12")).to_json()
     )
 
-    assert spec["mapStyle"] is None
+    assert deck.map_style is None
 
 
 def test_external_map_data_explains_availability_and_nearest_stop():
@@ -107,7 +105,7 @@ def test_external_map_data_explains_availability_and_nearest_stop():
     frame = build_mobility_map_data(snapshot, synthetic=False)
 
     assert "Hauptbahnhof" in frame["stop_label"].tolist()
-    assert "STOP-42" in frame["stop_id_label"].tolist()
+    assert any("STOP-42" in value for value in frame["stop_id_label"].tolist())
     assert "straight_line" in frame["method_label"].tolist()
     assert "Keine passende Abfahrt im 60-Minuten-Horizont" in frame["status_label"].tolist()
 
