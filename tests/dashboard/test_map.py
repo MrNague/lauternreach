@@ -7,6 +7,7 @@ import pandas as pd
 from dashboard.components.mobility_map import (
     _status_color,
     _transition_color,
+    MOBILITY_TOOLTIP_HTML,
     build_mobility_map_data,
     create_mobility_map,
 )
@@ -84,11 +85,12 @@ def test_day_and_evening_maps_have_the_same_initial_view():
 
 
 def test_map_uses_public_carto_basemap_style_without_an_api_key():
-    spec = json.loads(
-        create_mobility_map(load_data(DEFAULT_SYNTHETIC_DATA_PATH).query("hour == 12")).to_json()
+    deck = create_mobility_map(
+        load_data(DEFAULT_SYNTHETIC_DATA_PATH).query("hour == 12")
     )
+    spec = json.loads(deck.to_json())
 
-    assert deck.map_style is None
+    assert spec.get("mapStyle") is None
 
 
 def test_external_map_data_explains_availability_and_nearest_stop():
