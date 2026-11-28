@@ -44,7 +44,7 @@ def _add_legend(map_object: folium.Map) -> None:
       <span style="color:#e4bd32">●</span> über 15 bis 25 Min.<br>
       <span style="color:#e17b28">●</span> über 25 bis 40 Min.<br>
       <span style="color:#c74747">●</span> über 40 Min.<br>
-      <span style="color:#343a40">●</span> Kein Angebot<br>
+      <span style="color:#343a40">●</span> Kein Angebot (60 Min.)<br>
       <span style="color:#cbd2d9">●</span> Keine Daten
     </div>
     """
@@ -65,11 +65,27 @@ def create_mobility_map(
     )
 
     for _, row in data.iterrows():
-        status = "Angebot verfügbar" if bool(row["service_available"]) else "Kein Abfahrtangebot"
+        status = (
+            "Angebot verfügbar"
+            if bool(row["service_available"])
+            else "Keine geeignete Abfahrt im 60-Minuten-Horizont"
+        )
         waiting = _display_minutes(row["waiting_time_min"])
         access = _display_minutes(row["access_time_min"])
         population_label = f"{int(row['population']):,}".replace(",", ".")
         cell_title = "Synthetische Zelle" if synthetic else "Bevölkerungszelle"
+        stop_name = row.get("nearest_stop_name")
+        stop_id = row.get("nearest_stop_id")
+        method = row.get("distance_method")
+        stop_label = (
+            str(stop_name)
+            if pd.notna(stop_name) and str(stop_name).strip()
+            else "Keine geeignete Haltestelle im Gehbereich"
+        )
+        stop_id_label = (
+            f" ({stop_id})" if pd.notna(stop_id) and str(stop_id).strip() else ""
+        )
+        method_label = str(method) if pd.notna(method) else "Nicht angegeben"
         popup_html = f"""
         <div style="font-family:Arial,sans-serif; min-width:190px; color:#172b4d">
           <strong>{cell_title} {row['cell_id']}</strong><br>
@@ -145,6 +161,6 @@ def render_mobility_map(
     st.caption(
         f"Kartenfarben: grün bis 15, gelb bis 25, orange bis 40 und rot über 40 Minuten. "
         f"Der aktuell gewählte KPI-Grenzwert beträgt {threshold} Minuten. "
-        "Dunkelgrau = kein Angebot · Hellgrau = fehlende Daten. "
+        "Dunkelgrau = keine geeignete Abfahrt im 60-Minuten-Horizont · Hellgrau = fehlende Daten. "
         + ("Alle dargestellten Zellpunkte sind synthetisch." if synthetic else "Dargestellt sind die Zellkoordinaten der geladenen CSV-Datei.")
     )
