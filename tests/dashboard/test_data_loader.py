@@ -215,3 +215,77 @@ def test_zero_population_grid_cells_are_allowed():
     data.loc[data.index[0], "population"] = 0
 
     validate_data(data)
+
+
+
+def test_after_dark_parquet_preserves_explicit_transition_flags(tmp_path, monkeypatch):
+    from dashboard.utils import data_loader
+
+    source = pd.DataFrame(
+        {
+            "cell_id": ["CELL-A", "CELL-B"],
+            "latitude": [49.44, 49.441],
+            "longitude": [7.75, 7.751],
+            "population": [100, 200],
+            "date": ["2026-11-27", "2026-11-27"],
+            "hour": [23, 23],
+            "walking_time_min": [float("nan"), 8.0],
+            "waiting_time_min": [float("nan"), 5.0],
+            "access_time_min": [float("nan"), 13.0],
+            "service_available": [False, True],
+            "nearest_stop_id": [pd.NA, "STOP-1"],
+            "nearest_stop_name": [pd.NA, "Hauptbahnhof"],
+            "distance_method": ["Luftlinie", "Luftlinie"],
+            "reference_access_min": [20.0, 10.0],
+            "after_dark_gap_min": [float("nan"), 3.0],
+            "reference_available": [True, True],
+            "reference_time": [20.0, 10.0],
+            "newly_affected": [True, False],
+            "already_affected": [False, False],
+            "improved": [False, False],
+            "remains_accessible": [False, True],
+            "lost_service": [True, False],
+        }
+    )
+    path = tmp_path / "after_dark_kl.parquet"
+    source.to_parquet(path, index=False)
+    monkeypatch.setattr(data_loader, "validate_release_dataset", lambda frame: None)
+
+    loaded = load_data(path)
+
+    assert set(data_loader.AFTER_DARK_FLAG_COLUMNS).issubset(loaded.columns)
+    assert loaded["newly_affected"].tolist() == [True, False]
+    assert loaded["remains_accessible"].tolist() == [False, True]
+    assert loaded["reference_available"].tolist() == [True, True]
+    assert loaded["lost_service"].tolist() == [True, False]
+    assert loaded.loc[loaded["cell_id"] == "CELL-A", "access_time_min"].isna().all()
+
+
+def test_after_dark_transition_flags_must_be_complete_and_exclusive():
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH).head(2).copy()
+    for column in (
+        "newly_affected",
+        "already_affected",
+        "improved",
+        "remains_accessible",
+    ):
+        data[column] = False
+
+    data.loc[data.index[0], "newly_affected"] = True
+    data.loc[data.index[0], "improved"] = True
+    with pytest.raises(ValueError, match="nicht überschneiden"):
+        validate_data(data)
+
+
+def test_after_dark_path_is_preferred_over_legacy_parquet(tmp_path, monkeypatch):
+    from dashboard.utils import data_loader
+
+    after_dark = tmp_path / "after_dark_kl.parquet"
+    legacy = tmp_path / "accessibility_kl.parquet"
+    after_dark.touch()
+    legacy.touch()
+    monkeypatch.setattr(data_loader, "DEFAULT_PROCESSED_DATA_PATH", after_dark)
+    monkeypatch.setattr(data_loader, "LEGACY_PROCESSED_DATA_PATH", legacy)
+    monkeypatch.delenv("LAUTERNREACH_DATA_PATH", raising=False)
+
+    assert data_loader.resolve_data_path() == after_dark
