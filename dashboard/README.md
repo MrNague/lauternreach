@@ -27,7 +27,7 @@ Die Anwendung sucht standardmäßig automatisch nach:
 Lege die vom Data-Engineering-Team bereitgestellte Datei unter diesem Pfad im Projekt-Root ab. Ist sie vorhanden, wird sie automatisch gegenüber den synthetischen Testdaten bevorzugt. Alternativ lässt sich ein abweichender Pfad setzen:
 
 ~~~bash
-export LAUTERNREACH_DATA_PATH="/absoluter/pfad/zur/accessibility_kl.parquet"
+export LAUTERNREACH_DATA_PATH="/absoluter/pfad/zur/after_dark_kl.parquet"
 ~~~
 
 Der finale Data Contract wird unverändert eingelesen:
