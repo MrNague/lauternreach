@@ -7,7 +7,21 @@ authors = [
     { name = "Pascal Nague", email = "npascalcabrel@gmail.com" }
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "folium>=1.0.0",
+    "geopandas>=1.2.0",
+    "networkx>=3.6.1",
+    "numpy>=2.4.6",
+    "osmium>=4.3.2",
+    "osmnx>=2.1.2",
+    "pandas>=3.1.1",
+    "plotly>=7.2.0",
+    "pyarrow>=26.0.1",
+    "scipy>=1.17.1",
+    "shapely>=2.2.0",
+    "streamlit>=1.67.0",
+    "streamlit-folium>=0.28.1",
+]
 
 [project.scripts]
 lauternreach = "lauternreach:main"
@@ -15,3 +29,10 @@ lauternreach = "lauternreach:main"
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

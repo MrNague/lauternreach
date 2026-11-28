@@ -1,0 +1,13 @@
+
+# Daten und lokale Artefakte
+data/raw/
+data/external/
+data/processed/
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env
+
+data/baseline/
+
+/cache/
