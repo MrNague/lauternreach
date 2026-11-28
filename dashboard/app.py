@@ -61,6 +61,9 @@ def apply_styles() -> None:
             max-width: 860px; color: #fff; margin-top: 8px;}
           .after-dark-foot {font-size: .9rem; line-height: 1.5; color: #d7e8f5;
             margin-top: 12px; max-width: 860px;}
+          .data-attribution {border-top: 1px solid #dfe6ef; margin-top: 1.6rem;
+            padding-top: .9rem; color: #68778a; font-size: .78rem; line-height: 1.55;}
+          .data-attribution p {margin: 0 0 .25rem 0;}
           div[data-testid="stTabs"] button {font-weight: 600;}
         </style>
         """,
@@ -293,6 +296,16 @@ def main() -> None:
 
     st.caption(
         "LauternReach · Hackathon 42 Kaiserslautern · " + ("synthetische Entwicklungsdaten" if is_synthetic else f"{method_label} · Datenstand 27.–29.11.2026")
+    )
+
+    st.markdown(
+        """
+        <footer class="data-attribution">
+          <p>Datenquellen: VRN (CC BY 4.0) · Zensus 2022 – Statistische Ämter des Bundes und der Länder (dl-de/by-2-0) · ©️ OpenStreetMap-Mitwirkende (ODbL 1.0).</p>
+          <p>Eigene modellbasierte Berechnungen – LauternReach 2026.</p>
+        </footer>
+        """,
+        unsafe_allow_html=True,
     )
 
 
