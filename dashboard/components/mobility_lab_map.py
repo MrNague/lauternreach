@@ -24,6 +24,29 @@ def optimization_map_bounds(data: pd.DataFrame) -> list[list[float]]:
     return [[south, west], [north, east]]
 
 
+def map_data_for_trip_count(data: pd.DataFrame, trip_count: int) -> pd.DataFrame:
+    """Liefert echte Kartendaten für n Fahrten; null bedeutet exakt den Ausgangszustand."""
+    if trip_count < 0 or trip_count > 10:
+        raise ValueError("Die Anzahl zusätzlicher Fahrten muss zwischen 0 und 10 liegen.")
+    if trip_count == 0:
+        available = data["additional_trips"].dropna().astype(int)
+        if available.empty:
+            return data.iloc[0:0].copy()
+        source_count = int(available.min())
+        baseline = data.loc[data["additional_trips"] == source_count].copy()
+        if baseline.empty:
+            return baseline
+        baseline["reachable_after"] = baseline["reachable_before"].astype(bool)
+        baseline["newly_reached"] = False
+        baseline["access_after_min"] = baseline["access_before_min"]
+        baseline["transition_status"] = baseline["reachable_before"].map(
+            {True: "Weiterhin erreichbar", False: "Weiterhin betroffen"}
+        )
+        baseline["additional_trips"] = 0
+        return baseline
+    return data.loc[data["additional_trips"] == trip_count].copy()
+
+
 def optimization_status_color(row: pd.Series, view: str) -> str:
     before, after, newly = (
         bool(row["reachable_before"]),
