@@ -112,4 +112,5 @@ def render_story_insight(
         synthetic=synthetic,
     )
     st.markdown("## Auf einen Blick")
-    st.info(f"**{headline}**\n\n{detail}")
+    st.markdown(f"**{headline}**")
+    st.caption(detail)
