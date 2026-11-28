@@ -7,6 +7,7 @@ from dashboard.components.sidebar import (
     DEFAULT_ANALYSIS_HOUR,
     choose_default_date,
     choose_default_hour,
+    format_date_german,
 )
 
 
@@ -36,3 +37,7 @@ def test_default_hour_chooses_nearest_late_hour_when_23_is_missing():
 def test_default_hour_rejects_empty_choices():
     with pytest.raises(ValueError, match="keine Uhrzeiten"):
         choose_default_hour([])
+
+
+def test_date_format_is_german_independent_of_machine_locale():
+    assert format_date_german("2026-11-27") == "Freitag, 27. November 2026"
