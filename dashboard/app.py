@@ -13,6 +13,7 @@ from dashboard.components.release_highlights import render_release_highlights
 from dashboard.components.sidebar import render_sidebar
 from dashboard.components.story_insight import render_everyday_explanation, render_story_insight
 from dashboard.utils.data_loader import (
+    distance_method_description,
     distance_method_label,
     is_synthetic_dataset,
     load_data,
@@ -81,6 +82,7 @@ def main() -> None:
         st.stop()
 
     method_label = distance_method_label(data)
+    method_description = distance_method_description(data)
     if is_synthetic:
         st.markdown(
             '<div class="synthetic-note"><strong>⚠ SYNTHETISCHE TESTDATEN</strong> · '
@@ -112,8 +114,7 @@ def main() -> None:
             + f"{residents:,}".replace(",", ".") + " Einwohner · "
             + f"**{method_label}** · planmäßige Abfahrtszeiten"
             + after_dark_source_note
-            + ". Die erste Version nutzt Luftlinienentfernungen; vollständige Fußwegenetzwerke "
-            "sind noch nicht Teil der Analyse."
+            + ". " + method_description
         )
 
     filters = render_sidebar(data, synthetic=is_synthetic)
@@ -256,7 +257,7 @@ def main() -> None:
     with st.expander("Methodik und Datengrundlage"):
         st.markdown(
             f"""
-            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. Diese erste Version verwendet Luftlinienentfernungen; die netzwerkbasierte Analyse folgt anschließend."}
+            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Echte Analyseergebnisse aus {data_path.name}"}. {"Die synthetische Datei dient ausschließlich der technischen Entwicklung." if is_synthetic else f"Analyseverfahren: {method_label}. {method_description}"}
 
             **Zugangszeit:** Gehzeit plus Wartezeit bis zu einem geeigneten Abfahrtsangebot.
             Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
@@ -286,7 +287,7 @@ def main() -> None:
 
             **After-Dark-Übergänge:** "Neu betroffen" sind Zellen, die um 12:00 Uhr innerhalb von 25 Minuten erreichbar sind und zum Vergleichszeitpunkt nicht mehr. "Verbesserte Erreichbarkeit" kennzeichnet den umgekehrten Wechsel. Nicht eindeutig auswertbare Vergleiche bleiben als fehlende Daten markiert.
 
-            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die erste Version verwendet Luftlinienentfernungen und planmäßige Abfahrtszeiten. Sie bildet noch keine vollständigen Fußwegenetzwerke und keine tatsächlichen Verspätungen ab."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
+            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die Analyse basiert auf den in den Quelldaten ausgewiesenen räumlichen Verfahren und planmäßigen Abfahrtszeiten. Tatsächliche Verspätungen oder kurzfristige Betriebsausfälle sind nicht abgebildet."} Die Analyse beschreibt den Zugang bis zum Einstieg in den Bus, nicht die gesamte Reise bis zum Ziel.
             """
         )
 
