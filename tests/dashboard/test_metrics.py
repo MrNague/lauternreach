@@ -4,11 +4,11 @@ import pandas as pd
 import pytest
 
 from dashboard.utils.metrics import calculate_kpis, comparison_by_cell, get_hourly_metrics
-from dashboard.utils.data_loader import load_data
+from dashboard.utils.data_loader import DEFAULT_SYNTHETIC_DATA_PATH, load_data
 
 
 def test_kpis_use_one_population_count_per_selected_hour():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     day = data["date"].iloc[0]
     snapshot = data.loc[(data["date"] == day) & (data["hour"] == 12)]
     metrics = calculate_kpis(snapshot, 25)
@@ -49,7 +49,7 @@ def test_missing_access_data_is_not_treated_as_no_service():
 
 
 def test_comparison_and_hourly_series_are_available():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     day = data["date"].iloc[0]
     baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)]
     night = data.loc[(data["date"] == day) & (data["hour"] == 23)]
@@ -75,7 +75,7 @@ def test_duplicate_snapshot_cell_is_rejected():
 
 
 def test_comparison_rejects_missing_cell_instead_of_silently_dropping_population():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     day = data["date"].iloc[0]
     baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)]
     selected = data.loc[(data["date"] == day) & (data["hour"] == 23)].iloc[:-1]
@@ -84,7 +84,7 @@ def test_comparison_rejects_missing_cell_instead_of_silently_dropping_population
 
 
 def test_comparison_rejects_changed_population_weights():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     day = data["date"].iloc[0]
     baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)].copy()
     selected = data.loc[(data["date"] == day) & (data["hour"] == 23)].copy()
@@ -94,7 +94,7 @@ def test_comparison_rejects_changed_population_weights():
 
 
 def test_negative_threshold_is_rejected():
-    data = load_data()
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     day = data["date"].iloc[0]
     snapshot = data.loc[(data["date"] == day) & (data["hour"] == 12)]
     with pytest.raises(ValueError, match="Grenzwert"):
