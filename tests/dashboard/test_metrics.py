@@ -70,3 +70,31 @@ def test_duplicate_snapshot_cell_is_rejected():
     )
     with pytest.raises(ValueError, match="mehrfach"):
         calculate_kpis(snapshot, 25)
+
+
+
+def test_comparison_rejects_missing_cell_instead_of_silently_dropping_population():
+    data = load_data()
+    day = data["date"].iloc[0]
+    baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)]
+    selected = data.loc[(data["date"] == day) & (data["hour"] == 23)].iloc[:-1]
+    with pytest.raises(ValueError, match="dieselbe Menge"):
+        comparison_by_cell(baseline, selected, 25)
+
+
+def test_comparison_rejects_changed_population_weights():
+    data = load_data()
+    day = data["date"].iloc[0]
+    baseline = data.loc[(data["date"] == day) & (data["hour"] == 12)].copy()
+    selected = data.loc[(data["date"] == day) & (data["hour"] == 23)].copy()
+    selected.loc[selected.index[0], "population"] += 1
+    with pytest.raises(ValueError, match="konstant"):
+        comparison_by_cell(baseline, selected, 25)
+
+
+def test_negative_threshold_is_rejected():
+    data = load_data()
+    day = data["date"].iloc[0]
+    snapshot = data.loc[(data["date"] == day) & (data["hour"] == 12)]
+    with pytest.raises(ValueError, match="Grenzwert"):
+        calculate_kpis(snapshot, -5)
