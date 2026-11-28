@@ -14,9 +14,30 @@ DEFAULT_SYNTHETIC_DATA_PATH = (
     REPO_ROOT / "dashboard" / "data" / "synthetic_mobility_testdaten.csv"
 )
 DEFAULT_PROCESSED_DATA_PATH = (
+    REPO_ROOT / "data" / "processed" / "after_dark_kl.parquet"
+)
+LEGACY_PROCESSED_DATA_PATH = (
     REPO_ROOT / "data" / "processed" / "accessibility_kl.parquet"
 )
 DATA_ENV_VAR = "LAUTERNREACH_DATA_PATH"
+
+AFTER_DARK_FLAG_COLUMNS = (
+    "newly_affected",
+    "already_affected",
+    "improved",
+    "remains_accessible",
+)
+AFTER_DARK_OPTIONAL_COLUMNS = (
+    "reference_available",
+    "reference_time",
+    *AFTER_DARK_FLAG_COLUMNS,
+    "lost_service",
+)
+AFTER_DARK_BOOL_COLUMNS = (
+    "reference_available",
+    *AFTER_DARK_FLAG_COLUMNS,
+    "lost_service",
+)
 
 CONTRACT_COLUMNS = (
     "cell_id",
@@ -56,12 +77,14 @@ NUMERIC_COLUMNS = (
     "access_time_min",
     "reference_access_min",
     "after_dark_gap_min",
+    "reference_time",
 )
 TIME_COLUMNS = (
     "walking_time_min",
     "waiting_time_min",
     "access_time_min",
     "reference_access_min",
+    "reference_time",
 )
 
 EXPECTED_RELEASE_DATES = {"2026-11-27", "2026-11-28", "2026-11-29"}
@@ -78,6 +101,8 @@ def resolve_data_path(path: str | Path | None = None) -> Path:
         return Path(configured_path).expanduser()
     if DEFAULT_PROCESSED_DATA_PATH.exists():
         return DEFAULT_PROCESSED_DATA_PATH
+    if LEGACY_PROCESSED_DATA_PATH.exists():
+        return LEGACY_PROCESSED_DATA_PATH
     return DEFAULT_SYNTHETIC_DATA_PATH
 
 
@@ -155,6 +180,20 @@ def validate_data(data: pd.DataFrame) -> None:
         data["service_available"]
     ):
         raise ValueError("service_available muss boolesch sein und darf nicht fehlen.")
+
+    present_after_dark_flags = [
+        column for column in AFTER_DARK_BOOL_COLUMNS if column in data.columns
+    ]
+    if present_after_dark_flags and len(present_after_dark_flags) != len(AFTER_DARK_BOOL_COLUMNS):
+        missing_flags = sorted(set(AFTER_DARK_BOOL_COLUMNS) - set(present_after_dark_flags))
+        raise ValueError(f"Unvollständige After-Dark-Flags: {missing_flags}")
+    for column in present_after_dark_flags:
+        if data[column].isna().any() or not pd.api.types.is_bool_dtype(data[column]):
+            raise ValueError(f"{column} muss boolesch sein und darf nicht fehlen.")
+    if all(column in data.columns for column in AFTER_DARK_FLAG_COLUMNS):
+        flag_total = data[list(AFTER_DARK_FLAG_COLUMNS)].astype("int8").sum(axis=1)
+        if (flag_total > 1).any():
+            raise ValueError("After-Dark-Übergangsflags dürfen sich nicht überschneiden.")
 
     population = pd.to_numeric(data["population"], errors="raise")
     if population.isna().any() or (population < 0).any() or (population % 1 != 0).any():
@@ -325,6 +364,17 @@ def load_data(path: str | Path | None = None) -> pd.DataFrame:
         values = data[column].replace(r"^\s*$", pd.NA, regex=True)
         data[column] = pd.to_numeric(values, errors="raise")
 
+    for column in AFTER_DARK_BOOL_COLUMNS:
+        if column not in data.columns:
+            continue
+        if data[column].isna().any():
+            raise ValueError(f"{column} darf keine fehlenden Werte enthalten.")
+        if not pd.api.types.is_bool_dtype(data[column]):
+            normalized = data[column].astype("string").str.strip().str.lower()
+            if not normalized.isin(["true", "false"]).all():
+                raise ValueError(f"{column} darf nur true oder false enthalten.")
+            data[column] = normalized.eq("true")
+
     for column in ("population", "hour"):
         values = pd.to_numeric(data[column], errors="raise")
         if values.isna().any() or (values % 1 != 0).any():
@@ -358,8 +408,12 @@ def load_data(path: str | Path | None = None) -> pd.DataFrame:
     if not synthetic:
         validate_release_dataset(data)
 
+    output_columns = [
+        *CONTRACT_COLUMNS,
+        *[column for column in AFTER_DARK_OPTIONAL_COLUMNS if column in data.columns],
+    ]
     return (
-        data.loc[:, CONTRACT_COLUMNS]
+        data.loc[:, output_columns]
         .sort_values(["date", "hour", "cell_id"])
         .reset_index(drop=True)
     )
