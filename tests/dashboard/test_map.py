@@ -2,7 +2,11 @@
 
 import pandas as pd
 
-from dashboard.components.mobility_map import _status_color, create_mobility_map
+from dashboard.components.mobility_map import (
+    _status_color,
+    _transition_color,
+    create_mobility_map,
+)
 from dashboard.utils.data_loader import DEFAULT_SYNTHETIC_DATA_PATH, load_data
 
 
@@ -106,3 +110,36 @@ def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
     assert "STOP-42" in rendered_map
     assert "straight_line" in rendered_map
     assert "60-Minuten-Horizont" in rendered_map
+
+
+
+def test_transition_map_has_all_four_requested_categories_and_unknown_state():
+    cases = [
+        ("Weiterhin erreichbar", "#238b57"),
+        ("Neu betroffen", "#c74747"),
+        ("Bereits betroffen", "#343a40"),
+        ("Verbesserte Erreichbarkeit", "#2878b5"),
+        ("Keine Daten", "#cbd2d9"),
+    ]
+    for label, expected_color in cases:
+        row = pd.Series({"transition_status": label})
+        assert _transition_color(row) == expected_color
+
+    data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
+    snapshot = data.loc[
+        (data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)
+    ].head(5).copy()
+    snapshot["transition_status"] = [
+        "Weiterhin erreichbar",
+        "Neu betroffen",
+        "Bereits betroffen",
+        "Verbesserte Erreichbarkeit",
+        "Keine Daten",
+    ]
+    rendered_map = create_mobility_map(
+        snapshot, synthetic=False, transition=True
+    ).get_root().render()
+
+    for label, color in cases:
+        assert label in rendered_map
+        assert color in rendered_map
