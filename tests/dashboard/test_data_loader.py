@@ -32,3 +32,35 @@ def test_duplicate_cell_hour_is_rejected():
     invalid = pd.concat([data, data.iloc[[0]]], ignore_index=True)
     with pytest.raises(ValueError, match="mehrfach"):
         validate_data(invalid)
+
+
+def test_invalid_wgs84_coordinates_are_rejected():
+    data = load_data()
+    data.loc[data.index[0], "latitude"] = 95.0
+    with pytest.raises(ValueError, match="Breitengrad"):
+        validate_data(data)
+
+
+def test_fractional_population_is_rejected_in_csv(tmp_path):
+    data = load_data()
+    data.loc[data.index[0], "population"] = 100.5
+    path = tmp_path / "fractional_population.csv"
+    data.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="population"):
+        load_data(path)
+
+
+def test_invalid_numeric_text_is_not_silently_converted_to_missing(tmp_path):
+    data = load_data()
+    data.loc[data.index[0], "walking_time_min"] = "not-a-number"
+    path = tmp_path / "invalid_time.csv"
+    data.to_csv(path, index=False)
+    with pytest.raises((ValueError, TypeError)):
+        load_data(path)
+
+
+def test_negative_time_is_rejected():
+    data = load_data()
+    data.loc[data.index[0], "walking_time_min"] = -1.0
+    with pytest.raises(ValueError, match="negative|negativen"):
+        validate_data(data)
