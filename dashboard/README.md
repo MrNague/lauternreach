@@ -11,8 +11,7 @@ uv run --no-project --python 3.11 \
   --with numpy \
   --with pyarrow \
   --with plotly \
-  --with folium \
-  --with streamlit-folium \
+  --with pydeck \
   python -m streamlit run dashboard/app.py
 ~~~
 
@@ -95,7 +94,7 @@ Die interaktive Karte verwendet die Standard-Kacheln von OpenStreetMap. Folium z
 ~~~bash
 uv run --no-project --python 3.11 \
   --with pytest --with pandas --with numpy --with pyarrow \
-  --with folium --with streamlit --with streamlit-folium \
+  --with pydeck --with streamlit \
   python -m pytest tests/dashboard -q
 ~~~
 
@@ -105,3 +104,14 @@ uv run --no-project --python 3.11 \
 - Die Tagesreferenz des finalen Releases ist exakt 12:00 Uhr desselben Kalendertags.
 - Der primäre After-Dark-Highlight-Vergleich bleibt bei 25 Minuten, auch wenn der interaktive Filter geändert wird.
 - Vor Änderungen am finalen Data Contract oder an den gemeinsam verwalteten Projektabhängigkeiten ist eine Abstimmung mit dem Data-Engineering-Team erforderlich.
+
+
+## Performance der Streamlit-Bereitstellung
+
+Streamlit Community Cloud verwendet \`dashboard/requirements.txt\` als schlanken Dashboard-Dependency-Satz. Der gemeinsame Root-Lockfile und die Analyse-Abhängigkeiten bleiben unverändert.
+
+Die Karten werden mit einem PyDeck-\`ScatterplotLayer\` je Karte gerendert. Das ersetzt einzelne Folium-/Leaflet-Marker mit separaten Popup-Objekten durch einen kompakten GPU-beschleunigten Layer. Detailinformationen erscheinen beim Überfahren einer Wohngebietszelle als Tooltip. Die echten Zellkoordinaten, die vereinbarten Farben und identische Vergleichsausschnitte bleiben erhalten.
+
+Der validierte Haupt-DataFrame wird pro Prozess als read-only Ressource zwischengespeichert. Dateipfad, Änderungszeit und Dateigröße bilden den Cache-Schlüssel, damit ein aktualisierter Datenstand einen neuen Cache-Eintrag erhält. Stundenreihen werden separat nach Datendatei, Datum und Zeitlimit gecacht. Atlas- und Mobility-Lab-Interaktionen laufen in Streamlit-Fragments und lösen keine vollständige App-Ausführung aus.
+
+**Wichtig:** Der gemeinsam genutzte Haupt-DataFrame ist read-only. Bei Änderungen sind explizite Kopien zu erstellen.
