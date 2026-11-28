@@ -7,7 +7,7 @@ import streamlit as st
 
 from dashboard.components.charts import render_charts
 from dashboard.components.mobility_map import render_mobility_map
-from dashboard.components.sidebar import render_atlas_filters
+from dashboard.components.sidebar import format_date_german, render_atlas_filters
 from dashboard.utils.metrics import comparison_by_cell, get_hourly_metrics
 
 
@@ -52,7 +52,7 @@ def render_mobility_atlas(data: pd.DataFrame, synthetic: bool = False) -> None:
     )
 
     st.markdown(
-        f"### {pd.to_datetime(selected_date).strftime('%A, %d. %B %Y')} · "
+        f"### {format_date_german(selected_date)} · "
         f"{selected_hour:02d}:00 Uhr"
     )
     st.caption(
