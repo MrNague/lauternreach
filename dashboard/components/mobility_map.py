@@ -68,7 +68,7 @@ def create_mobility_map(
         status = (
             "Angebot verfügbar"
             if bool(row["service_available"])
-            else "Keine geeignete Abfahrt im 60-Minuten-Horizont"
+            else "Kein Abfahrtangebot im 60-Minuten-Horizont"
         )
         waiting = _display_minutes(row["waiting_time_min"])
         access = _display_minutes(row["access_time_min"])
