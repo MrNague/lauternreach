@@ -17,9 +17,9 @@ def render_kpi_cards(current: dict[str, float | int], reference: dict[str, float
             "Erreichbarkeit",
             f"{current['accessibility_pct']:.1f} %",
             help=(
-                f"Anteil der auswertbaren Einwohner mit verfügbarem Angebot innerhalb "
-                f"von {threshold} Minuten. Einwohner ohne verwertbare Zeitangabe werden "
-                "über die Datenabdeckung separat ausgewiesen."
+                f"Anteil der gesamten analysierten Bevölkerung mit bestätigtem Zugang "
+                f"innerhalb von {threshold} Minuten. Einwohner ohne verwertbare "
+                "Zeitangabe werden nicht als betroffen gewertet und über die Datenabdeckung ausgewiesen."
             ),
         )
         st.caption(f"Bis {threshold} Min. · Datenabdeckung {coverage:.1f} %")
