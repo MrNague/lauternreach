@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from dashboard.utils.data_loader import distance_method_description, distance_method_label
+from dashboard.utils.methodology_data import (
+    DEFAULT_ANALYSIS_DIR,
+    load_method_comparison,
+    load_temporal_sensitivity_point,
+    load_temporal_sensitivity_summary,
+)
 from dashboard.utils.metrics import calculate_kpis
 
 
@@ -40,7 +48,142 @@ def build_threshold_sensitivity(data: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def render_methodology(data: pd.DataFrame) -> None:
+def _render_method_comparison(data_dir: str | Path) -> None:
+    st.markdown("### Warum macht die Berechnungsmethode einen Unterschied?")
+    try:
+        comparison = load_method_comparison(data_dir)
+    except (OSError, ValueError, KeyError) as exc:
+        st.warning(f"Der Methodenvergleich konnte nicht geprüft werden: {exc}")
+        return
+    if comparison is None:
+        st.info(
+            "Der Methodenvergleich wird angezeigt, sobald die Datei model_comparison.csv "
+            "aus dem Daten-Branch unter data/processed/ vorliegt."
+        )
+        return
+
+    chart = px.bar(
+        comparison,
+        x="Zeitpunkt",
+        y="Betroffene Einwohner",
+        color="Methode",
+        barmode="group",
+        text="Betroffene Einwohner",
+        color_discrete_map={
+            "Luftlinie": "#AAB7C4",
+            "Fußwegenetz (Dijkstra)": BLUE,
+        },
+        labels={
+            "Zeitpunkt": "Verglichener Zeitpunkt",
+            "Betroffene Einwohner": "Einwohner ohne passende Busabfahrt im 25-Minuten-Limit",
+            "Methode": "Berechnung",
+        },
+    )
+    chart.update_traces(
+        texttemplate="%{y:,.0f}", textposition="outside", cliponaxis=False
+    )
+    chart.update_layout(
+        height=390,
+        margin={"l": 8, "r": 16, "t": 34, "b": 10},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"family": "Arial, sans-serif", "color": INK, "size": 13},
+        yaxis={"rangemode": "tozero", "gridcolor": "#D6E0E8"},
+        xaxis={"showgrid": False},
+        legend_title_text="",
+    )
+    st.plotly_chart(chart, use_container_width=True)
+
+    sunday = comparison.loc[
+        comparison["Zeitpunkt"] == "Sonntag · 08 Uhr"
+    ].set_index("Methode")
+    if {"Luftlinie", "Fußwegenetz (Dijkstra)"}.issubset(sunday.index):
+        difference = int(
+            sunday.loc["Fußwegenetz (Dijkstra)", "Betroffene Einwohner"]
+            - sunday.loc["Luftlinie", "Betroffene Einwohner"]
+        )
+        st.write(
+            f"Am Sonntagmorgen weist das Fußwegenetz-Modell {difference:,}".replace(",", ".")
+            + " mehr betroffene Einwohner aus als das Luftlinienmodell. "
+            "Die Werte stammen aus dem bereitgestellten Modellvergleich."
+        )
+    st.caption(
+        "Quelle: model_comparison.csv des Data-Engineering-Teams. "
+        "Beide Methoden verwenden denselben Bevölkerungsnenner und denselben 25-Minuten-Grenzwert."
+    )
+
+
+def _render_temporal_sensitivity(data_dir: str | Path) -> None:
+    st.markdown("### Wie stark schwankt die Erreichbarkeit innerhalb einer Stunde?")
+    try:
+        summary = load_temporal_sensitivity_summary(data_dir)
+        point = load_temporal_sensitivity_point(data_dir)
+    except (OSError, ValueError, KeyError) as exc:
+        st.warning(f"Die zeitliche Sensitivität konnte nicht geprüft werden: {exc}")
+        return
+    if summary is None:
+        st.info(
+            "Die zeitliche Sensitivität wird angezeigt, sobald die Datei "
+            "temporal_sensitivity_summary.csv aus dem Daten-Branch vorliegt."
+        )
+        return
+
+    chart = px.bar(
+        summary,
+        x="Zeitfenster",
+        y="mean_affected",
+        error_y="Obere Spannweite",
+        error_y_minus="Untere Spannweite",
+        text="mean_affected",
+        color="Zeitfenster",
+        color_discrete_sequence=[GREEN, AMBER],
+        labels={
+            "Zeitfenster": "Vier Viertelstundenpunkte",
+            "mean_affected": "Durchschnittlich betroffene Einwohner",
+        },
+    )
+    chart.update_traces(
+        texttemplate="%{y:,.0f}", textposition="outside", cliponaxis=False
+    )
+    chart.update_layout(
+        height=360,
+        showlegend=False,
+        margin={"l": 8, "r": 16, "t": 30, "b": 10},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"family": "Arial, sans-serif", "color": INK, "size": 13},
+        yaxis={"rangemode": "tozero", "gridcolor": "#D6E0E8"},
+        xaxis={"showgrid": False},
+    )
+    st.plotly_chart(chart, use_container_width=True)
+    st.caption(
+        "Die Balken zeigen den Mittelwert von vier Startzeitpunkten je Stundenfenster. "
+        "Die Fehlerbalken zeigen den kleinsten und größten der vier Werte. "
+        "Das ist nicht identisch mit der einzelnen Momentaufnahme um 23:00 Uhr."
+    )
+    if point is not None:
+        left, right = st.columns(2, gap="medium")
+        with left:
+            st.metric(
+                f"Einzelwert am Freitag um {point['time']} Uhr",
+                f"{int(point['affected_population']):,}".replace(",", "."),
+                help="Ein konkreter Viertelstundenwert, nicht der Mittelwert des gesamten Stundenfensters.",
+            )
+        with right:
+            st.metric(
+                "Erreichbarkeit um diesen Zeitpunkt",
+                f"{float(point['coverage_pct']):.2f}".replace(".", ",") + " %",
+            )
+        st.caption(
+            "Der Einzelwert um 23:30 Uhr kann deutlich vom Snapshot um 23:00 Uhr "
+            "und vom Mittelwert des Zeitfensters 23:00–23:45 Uhr abweichen."
+        )
+
+
+def render_methodology(
+    data: pd.DataFrame,
+    data_dir: str | Path = DEFAULT_ANALYSIS_DIR,
+) -> None:
     """Erklärt zuerst das Ergebnis in Alltagssprache und danach die Berechnung."""
     method_label = distance_method_label(data)
     method_description = distance_method_description(data)
@@ -51,7 +194,6 @@ def render_methodology(data: pd.DataFrame) -> None:
         'wie wir rechnen und wo die Grenzen der Analyse liegen.</p>',
         unsafe_allow_html=True,
     )
-
     st.markdown("### Wie berechnen wir den Weg zum Bus?")
     st.write(
         "Für jedes Wohngebiet prüfen wir, wie lange Menschen brauchen, um eine passende "
@@ -61,7 +203,11 @@ def render_methodology(data: pd.DataFrame) -> None:
     st.info(method_description)
 
     normalized_method = method_label.lower()
-    if "dijkstra" in normalized_method or "fußwegenetz" in normalized_method or "netzwerkbasiert" in normalized_method:
+    if (
+        "dijkstra" in normalized_method
+        or "fußwegenetz" in normalized_method
+        or "netzwerkbasiert" in normalized_method
+    ):
         with st.expander("Wie berechnet das Fußwegenetz den Weg?", expanded=False):
             st.write(
                 "Statt eine gerade Linie zwischen Wohngebiet und Haltestelle zu messen, "
@@ -88,53 +234,7 @@ def render_methodology(data: pd.DataFrame) -> None:
             st.write(method_description)
             st.caption(f"Im Datensatz ausgewiesene Methode: {method_label}.")
 
-    st.markdown("### Warum macht die Berechnungsmethode einen Unterschied?")
-    comparison = pd.DataFrame(
-        [
-            {"Zeitpunkt": "Freitag · 12 Uhr", "Methode": "Luftlinie", "Betroffene Einwohner": 1858},
-            {"Zeitpunkt": "Freitag · 12 Uhr", "Methode": "Fußwegenetz", "Betroffene Einwohner": 2639},
-            {"Zeitpunkt": "Freitag · 23 Uhr", "Methode": "Luftlinie", "Betroffene Einwohner": 16849},
-            {"Zeitpunkt": "Freitag · 23 Uhr", "Methode": "Fußwegenetz", "Betroffene Einwohner": 20735},
-            {"Zeitpunkt": "Sonntag · 08 Uhr", "Methode": "Luftlinie", "Betroffene Einwohner": 21320},
-            {"Zeitpunkt": "Sonntag · 08 Uhr", "Methode": "Fußwegenetz", "Betroffene Einwohner": 28477},
-        ]
-    )
-    method_chart = px.bar(
-        comparison,
-        x="Zeitpunkt",
-        y="Betroffene Einwohner",
-        color="Methode",
-        barmode="group",
-        text="Betroffene Einwohner",
-        color_discrete_map={"Luftlinie": "#AAB7C4", "Fußwegenetz": BLUE},
-        labels={
-            "Zeitpunkt": "Verglichener Zeitpunkt",
-            "Betroffene Einwohner": "Einwohner ohne passenden Bus im 25-Minuten-Limit",
-            "Methode": "Berechnung",
-        },
-    )
-    method_chart.update_traces(texttemplate="%{y:,.0f}", textposition="outside", cliponaxis=False)
-    method_chart.update_layout(
-        height=390,
-        margin={"l": 8, "r": 16, "t": 34, "b": 10},
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Arial, sans-serif", "color": INK, "size": 12},
-        yaxis={"rangemode": "tozero", "gridcolor": "#E4EAF0"},
-        xaxis={"showgrid": False},
-        legend_title_text="",
-    )
-    st.plotly_chart(method_chart, use_container_width=True)
-    st.caption(
-        "Quelle: vom Data-Engineering-Team bereitgestellter Modellvergleich. "
-        "Die Balken zeigen betroffene Einwohner bei identischem 25-Minuten-Grenzwert; "
-        "sie werden hier nicht neu berechnet."
-    )
-    st.write(
-        "Am Sonntagmorgen weist das Fußwegenetz-Modell 7.157 mehr betroffene Einwohner "
-        "aus als das Luftlinienmodell. Der Vergleich zeigt, warum eine gerade Linie "
-        "die tatsächlichen Wege nicht vollständig abbildet."
-    )
+    _render_method_comparison(data_dir)
 
     st.markdown("### Wie verändert sich das Ergebnis mit dem Zeitlimit?")
     threshold_sensitivity = build_threshold_sensitivity(data)
@@ -164,8 +264,8 @@ def render_methodology(data: pd.DataFrame) -> None:
             margin={"l": 8, "r": 16, "t": 28, "b": 10},
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            font={"family": "Arial, sans-serif", "color": INK, "size": 12},
-            yaxis={"rangemode": "tozero", "gridcolor": "#E4EAF0"},
+            font={"family": "Arial, sans-serif", "color": INK, "size": 13},
+            yaxis={"rangemode": "tozero", "gridcolor": "#D6E0E8"},
             xaxis={"showgrid": False},
             legend_title_text="",
         )
@@ -178,51 +278,7 @@ def render_methodology(data: pd.DataFrame) -> None:
     else:
         st.info("Für den Freitag liegen nicht alle benötigten Zeitpunkte zur Zeitlimit-Analyse vor.")
 
-    st.markdown("### Wie stabil sind die Ergebnisse?")
-    sensitivity = pd.DataFrame(
-        {
-            "Zeitfenster": ["Freitagmittag", "Freitag · 23:00–23:45 Uhr"],
-            "Durchschnitt betroffene Einwohner": [2584.75, 28180.50],
-        }
-    )
-    sensitivity_chart = px.bar(
-        sensitivity,
-        x="Zeitfenster",
-        y="Durchschnitt betroffene Einwohner",
-        text="Durchschnitt betroffene Einwohner",
-        color="Zeitfenster",
-        color_discrete_sequence=[GREEN, AMBER],
-        labels={
-            "Zeitfenster": "Vier untersuchte Startzeitpunkte je Zeitfenster",
-            "Durchschnitt betroffene Einwohner": "Durchschnittlich betroffene Einwohner",
-        },
-    )
-    sensitivity_chart.update_traces(
-        texttemplate="%{y:,.0f}", textposition="outside", cliponaxis=False
-    )
-    sensitivity_chart.update_layout(
-        height=340,
-        showlegend=False,
-        margin={"l": 8, "r": 16, "t": 30, "b": 10},
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Arial, sans-serif", "color": INK, "size": 12},
-        yaxis={"rangemode": "tozero", "gridcolor": "#E4EAF0"},
-        xaxis={"showgrid": False},
-    )
-    st.plotly_chart(sensitivity_chart, use_container_width=True)
-    left, right = st.columns(2, gap="medium")
-    with left:
-        st.metric("Unterschied der Stichprobenmittel", "Faktor 10,9")
-        st.caption("Vergleich der beiden Vierer-Stichproben")
-    with right:
-        st.metric("Höchster untersuchter Wert", "40.896")
-        st.caption("Freitag um 23:30 Uhr")
-    st.caption(
-        "Quelle: vom Data-Engineering-Team bereitgestellte Sensitivitätsauswertung. "
-        "Je Zeitfenster wurden vier Startzeitpunkte betrachtet. Die Ergebnisse sind "
-        "Stichproben und keine Aussage für jede Minute des Tages."
-    )
+    _render_temporal_sensitivity(data_dir)
 
     st.markdown("### Welche Daten stecken dahinter?")
     facts = [
@@ -242,11 +298,11 @@ def render_methodology(data: pd.DataFrame) -> None:
     st.markdown("### Wie wurde die Qualität geprüft?")
     quality, data_quality = st.columns(2, gap="medium")
     with quality:
-        st.metric("61", "automatisierte Softwaretests")
-        st.caption("Projektstatus laut Team-Auswertung")
+        st.metric("77", "Dashboardtests bestanden")
+        st.caption("Letzter bestätigter CI-Lauf am 28.11.2026")
     with data_quality:
         st.metric("11", "Datenqualitätsprüfungen")
-        st.caption("Projektstatus laut Data-Engineering-Team")
+        st.caption("Laut Data-Engineering-Team")
 
     st.markdown("### Was kann die Analyse – und was nicht?")
     st.write(

@@ -14,6 +14,7 @@ import html
 import streamlit as st
 
 from dashboard.components.charts import render_charts
+from dashboard.components.local_context import render_local_context_examples
 from dashboard.components.methodology import render_methodology
 from dashboard.components.mobility_atlas import render_mobility_atlas
 from dashboard.components.mobility_lab import render_mobility_lab
@@ -280,6 +281,8 @@ def render_overview(data, synthetic: bool, method_description: str) -> None:
         threshold=25,
         overview=True,
     )
+
+    render_local_context_examples()
 
     st.markdown("### Was bedeutet das im Alltag?")
     st.write(

@@ -48,6 +48,20 @@ Das Dashboard zeigt Freitag 12:00 vs. 23:00 Uhr sowie Sonntag 08:00 Uhr prominen
 
 Ohne die echte Parquet-Datei stoppt die Anwendung mit einem klaren Hinweis. Synthetische Daten bleiben ausschließlich für Tests und technische Entwicklung verfügbar.
 
+## Methodenvergleich und zeitliche Sensitivität
+
+Der Methodikbereich liest Vergleich und Sensitivitätswerte aus den vom Data-Engineering-Team bereitgestellten Dateien:
+
+- model_comparison.csv: Luftlinie und Fußwegenetz bei Freitag 12 Uhr, Freitag 23 Uhr und Sonntag 8 Uhr.
+- temporal_sensitivity_summary.csv: Mittelwert, Minimum und Maximum aus vier Viertelstundenpunkten je Stundenfenster.
+- temporal_sensitivity.csv: einzelne Viertelstundenwerte. Der Einzelwert um 23:30 Uhr ist nicht mit der einzelnen Momentaufnahme um 23:00 Uhr oder dem Mittelwert des Stundenfensters 23:00–23:45 Uhr gleichzusetzen.
+
+Fehlen diese Dateien, zeigt die Methodik einen Hinweis statt fest eingetragene Beispielwerte zu verwenden. Die 15-, 25- und 40-Minuten-Sensitivität wird weiterhin mit der bestehenden KPI-Funktion auf Basis der geladenen Analyseergebnisse berechnet.
+
+## Lokale Beispiele aus dem Optimierer
+
+Die Übersichtsseite kann die fünf Fahrtprofile aus optimization_results.csv mit ihren tatsächlichen Liniennamen und ersten/letzten betrachteten Haltepunkten zeigen. Dies sind lokale Datenbezüge, keine geprüften Liniengeometrien. Die simulierte Abfahrtszeit bezeichnet den Zeitpunkt am ersten betrachteten lokalen Halt. Die Szenarien bleiben hypothetisch.
+
 ## Mobility Lab – echte Optimierungsergebnisse
 
 Das Mobility Lab lädt die drei vom Data-Engineering-Team bereitgestellten Dateien aus `data/processed/`:
