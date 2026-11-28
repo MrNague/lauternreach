@@ -289,3 +289,36 @@ def test_after_dark_path_is_preferred_over_legacy_parquet(tmp_path, monkeypatch)
     monkeypatch.delenv("LAUTERNREACH_DATA_PATH", raising=False)
 
     assert data_loader.resolve_data_path() == after_dark
+
+
+def test_distance_method_label_recognizes_dijkstra_walking_network():
+    from dashboard.utils.data_loader import distance_method_label
+
+    frame = pd.DataFrame(
+        {"distance_method": ["Fußwegenetz (Dijkstra)", "Fußwegenetz (Dijkstra)"]}
+    )
+
+    assert distance_method_label(frame) == "Fußwegenetz (Dijkstra)"
+
+
+def test_distance_method_description_matches_loaded_dijkstra_method():
+    from dashboard.utils.data_loader import distance_method_description
+
+    frame = pd.DataFrame(
+        {"distance_method": ["Fußwegenetz (Dijkstra)"]}
+    )
+    description = distance_method_description(frame)
+
+    assert "Fußwegenetz (Dijkstra)" in description
+    assert "Luftlinienentfernungen" not in description
+    assert "planmäßigen Abfahrtszeiten" in description
+
+
+def test_distance_method_description_preserves_straight_line_limitation():
+    from dashboard.utils.data_loader import distance_method_description
+
+    frame = pd.DataFrame({"distance_method": ["Luftlinie"]})
+    description = distance_method_description(frame)
+
+    assert "Luftlinienentfernungen" in description
+    assert "Fußwegenetzwerke" in description
