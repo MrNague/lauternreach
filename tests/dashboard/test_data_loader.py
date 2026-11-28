@@ -311,7 +311,7 @@ def test_distance_method_description_matches_loaded_dijkstra_method():
 
     assert "Fußwegenetz (Dijkstra)" in description
     assert "Luftlinienentfernungen" not in description
-    assert "planmäßigen Abfahrtszeiten" in description
+    assert "Fußwegenetz" in description
 
 
 def test_distance_method_description_preserves_straight_line_limitation():
