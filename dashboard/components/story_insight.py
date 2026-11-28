@@ -15,6 +15,10 @@ def _format_percent(value: float | int) -> str:
     return f"{float(value):.1f}".replace(".", ",") + " %"
 
 
+def _format_percentage_points(value: float | int) -> str:
+    return f"{float(value):.1f}".replace(".", ",") + " Prozentpunkte"
+
+
 def build_story_insight(
     current: Mapping[str, float | int],
     reference: Mapping[str, float | int],
@@ -64,9 +68,9 @@ def build_story_insight(
 
     change = float(current["accessibility_pct"]) - float(reference["accessibility_pct"])
     if change < -0.05:
-        trend = f"sinkt um {_format_percent(abs(change))} Prozentpunkte"
+        trend = f"sinkt um {_format_percentage_points(abs(change))}"
     elif change > 0.05:
-        trend = f steigt um {_format_percent(change)} Prozentpunkte".replace("f steigt", "steigt")
+        trend = f"steigt um {_format_percentage_points(change)}"
     else:
         trend = "bleibt nahezu unverändert"
 
