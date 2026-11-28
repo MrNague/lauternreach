@@ -206,10 +206,11 @@ def render_mobility_map(
         returned_objects=[],
     )
     if transition:
+        compared_hour = int(data["hour"].iloc[0]) if not data.empty else 0
         st.caption(
-            "Die Farben zeigen den Wechsel gegenüber 12:00 Uhr: weiterhin erreichbar, "
-            "neu betroffen, bereits betroffen oder verbesserte Erreichbarkeit. "
-            "Hellgrau kennzeichnet nicht sicher vergleichbare Daten. "
+            f"Vergleich: 12:00 mit {compared_hour:02d}:00 Uhr · Grenzwert: {threshold} Min. "
+            "Grün = weiterhin erreichbar · Rot = neu betroffen · Dunkelgrau = bereits betroffen · "
+            "Blau = verbesserte Erreichbarkeit · Hellgrau = keine verlässlichen Vergleichsdaten. "
             + ("Alle dargestellten Zellpunkte sind synthetisch." if synthetic else "Dargestellt sind die Zellkoordinaten der Analysezellen.")
         )
     else:
