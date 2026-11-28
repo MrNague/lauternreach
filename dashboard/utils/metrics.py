@@ -120,6 +120,22 @@ def comparison_by_cell(
         & result["access_time_selected"].notna()
         & result["access_time_selected"].le(threshold)
     )
+    reference_known = (~result["service_available_reference"].astype(bool)) | (
+        result["service_available_reference"].astype(bool)
+        & result["access_time_reference"].notna()
+    )
+
+    # Keep unknown observations separate: a NaN is not a loss of service.
+    transition = pd.Series("Keine Daten", index=result.index, dtype="string")
+    transition.loc[base_reachable & current_reachable] = "Weiterhin erreichbar"
+    transition.loc[base_reachable & current_known & ~current_reachable] = "Neu betroffen"
+    transition.loc[
+        reference_known & ~base_reachable & current_known & ~current_reachable
+    ] = "Bereits betroffen"
+    transition.loc[reference_known & ~base_reachable & current_reachable] = (
+        "Verbesserte Erreichbarkeit"
+    )
+    result["transition_status"] = transition
     result["additional_affected_population"] = result["population"].where(
         base_reachable & current_known & ~current_reachable, 0
     )
