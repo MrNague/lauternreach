@@ -92,7 +92,19 @@ def render_release_highlights(
 
     reachable_share = float(evening["accessibility_pct"])
     affected_count = int(evening["affected_population"])
-    reachable_count = max(0, total_population - affected_count)
+    reachable_count = int(evening["reachable_population"])
+    missing_count = int(evening["missing_population"])
+    missing_share = (
+        missing_count / total_population * 100 if total_population else 0.0
+    )
+    missing_segment = (
+        f'<div class="lr-hero-bar-unknown" style="width:{missing_share:.4f}%"></div>'
+        if missing_count else ""
+    )
+    missing_legend = (
+        f'<span>{_format_percent(missing_share)} · {_format_count(missing_count)} ohne verlässliche Angaben</span>'
+        if missing_count else ""
+    )
     st.markdown(
         f"""
         <section class="lr-hero" aria-label="Zentrale Erkenntnis">
@@ -112,10 +124,12 @@ def render_release_highlights(
                aria-label="{reachable_share:.1f} Prozent erreichbar, {affected_share:.1f} Prozent nicht erreichbar">
             <div class="lr-hero-bar-reachable" style="width:{reachable_share:.4f}%"></div>
             <div class="lr-hero-bar-affected" style="width:{affected_share:.4f}%"></div>
+            {missing_segment}
           </div>
           <div class="lr-hero-bar-labels">
             <span>{_format_percent(reachable_share)} · {_format_count(reachable_count)} erreichen einen Bus</span>
             <span>{_format_percent(affected_share)} · {_format_count(affected_count)} erreichen keinen Bus rechtzeitig</span>
+            {missing_legend}
           </div>
         </section>
         """,
