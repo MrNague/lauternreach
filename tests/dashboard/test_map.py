@@ -54,3 +54,17 @@ def test_map_is_centered_on_kaiserslautern():
     assert "49.4401" in rendered_map
     assert "7.7491" in rendered_map
     assert "Kaiserslautern" in rendered_map
+
+
+
+def test_map_uses_openstreetmap_tiles_without_cartodb_warning():
+    import warnings
+
+    data = load_data()
+    snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        rendered_map = create_mobility_map(snapshot).get_root().render()
+
+    assert "tile.openstreetmap.org" in rendered_map
+    assert not any("CartoDB tiles now require an API key" in str(item.message) for item in caught)
