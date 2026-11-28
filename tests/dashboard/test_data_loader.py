@@ -5,6 +5,7 @@ import pytest
 
 from dashboard.utils.data_loader import (
     CONTRACT_COLUMNS,
+    DEFAULT_PROCESSED_DATA_PATH,
     DEFAULT_SYNTHETIC_DATA_PATH,
     load_data,
     validate_data,
@@ -93,3 +94,107 @@ def test_configured_data_path_is_used(tmp_path, monkeypatch):
     assert loaded["cell_id"].tolist() == source.sort_values(
         ["date", "hour", "cell_id"]
     )["cell_id"].tolist()
+
+
+
+def test_parquet_loader_preserves_nan_and_final_contract_columns(tmp_path, monkeypatch):
+    from dashboard.utils import data_loader
+
+    source = pd.DataFrame(
+        {
+            "cell_id": ["CELL-A", "CELL-B"],
+            "latitude": [49.44, 49.441],
+            "longitude": [7.75, 7.751],
+            "population": [100, 200],
+            "date": ["2026-11-27", "2026-11-27"],
+            "hour": [23, 23],
+            "walking_time_min": [8.0, 12.0],
+            "waiting_time_min": [float("nan"), 5.0],
+            "access_time_min": [float("nan"), 17.0],
+            "service_available": [False, True],
+            "nearest_stop_id": [pd.NA, "STOP-1"],
+            "nearest_stop_name": [pd.NA, "Hauptbahnhof"],
+            "distance_method": ["straight_line", "straight_line"],
+            "reference_access_min": [10.0, 12.0],
+            "after_dark_gap_min": [float("nan"), 5.0],
+        }
+    )
+    parquet_path = tmp_path / "accessibility_kl.parquet"
+    source.to_parquet(parquet_path, index=False)
+
+    # This focused fixture tests Parquet I/O and NaN handling; full release
+    # dimensions are tested separately against validate_release_dataset.
+    monkeypatch.setattr(data_loader, "validate_release_dataset", lambda frame: None)
+    loaded = load_data(parquet_path)
+
+    assert tuple(loaded.columns) == CONTRACT_COLUMNS
+    unavailable = loaded.loc[~loaded["service_available"]].iloc[0]
+    assert pd.isna(unavailable["waiting_time_min"])
+    assert pd.isna(unavailable["access_time_min"])
+    assert unavailable["service_available"] is False or not bool(
+        unavailable["service_available"]
+    )
+    assert loaded.loc[loaded["cell_id"] == "CELL-B", "access_time_min"].iloc[0] == 17.0
+
+
+def test_release_dataset_validation_accepts_the_promised_72_snapshots():
+    from dashboard.utils.data_loader import validate_release_dataset
+
+    cell_count = 2_179
+    cell_ids = [f"CELL-{index:04d}" for index in range(cell_count)]
+    populations = [45] * cell_count
+    populations[0] += 99_625 - sum(populations)
+    dates = ["2026-11-27", "2026-11-28", "2026-11-29"]
+    rows = []
+    for day in dates:
+        for hour in range(24):
+            for cell_id, population in zip(cell_ids, populations):
+                rows.append(
+                    {
+                        "cell_id": cell_id,
+                        "latitude": 49.44,
+                        "longitude": 7.75,
+                        "population": population,
+                        "date": day,
+                        "hour": hour,
+                        "walking_time_min": 5.0,
+                        "waiting_time_min": 5.0,
+                        "access_time_min": 10.0,
+                        "service_available": True,
+                        "nearest_stop_id": "STOP-1",
+                        "nearest_stop_name": "Hauptbahnhof",
+                        "distance_method": "straight_line",
+                        "reference_access_min": 10.0,
+                        "after_dark_gap_min": 0.0,
+                    }
+                )
+    release = pd.DataFrame(rows)
+    validate_release_dataset(release)
+
+
+def test_release_dataset_validation_rejects_wrong_population_total():
+    from dashboard.utils.data_loader import validate_release_dataset
+
+    # Build only the population aggregation input shape and verify that the
+    # release validator fails early on its structural contract.
+    release = pd.DataFrame(
+        {
+            "date": ["2026-11-27"],
+            "hour": [12],
+            "cell_id": ["CELL-1"],
+            "population": [99_624],
+        }
+    )
+    with pytest.raises(ValueError, match="genau den 27"):
+        validate_release_dataset(release)
+
+
+def test_real_parquet_path_is_preferred_when_present(tmp_path, monkeypatch):
+    from dashboard.utils import data_loader
+
+    parquet_path = tmp_path / "accessibility_kl.parquet"
+    parquet_path.touch()
+    monkeypatch.setattr(data_loader, "DEFAULT_PROCESSED_DATA_PATH", parquet_path)
+    monkeypatch.delenv("LAUTERNREACH_DATA_PATH", raising=False)
+
+    assert data_loader.resolve_data_path() == parquet_path
