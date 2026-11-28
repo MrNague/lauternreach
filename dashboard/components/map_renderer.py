@@ -100,7 +100,7 @@ def create_scatter_deck(
     return pdk.Deck(
         layers=[layer],
         initial_view_state=_view_state(bounds),
-        map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+        map_style=None,
         tooltip={
             "html": tooltip_html,
             "style": {
