@@ -99,3 +99,73 @@ def test_negative_threshold_is_rejected():
     snapshot = data.loc[(data["date"] == day) & (data["hour"] == 12)]
     with pytest.raises(ValueError, match="Grenzwert"):
         calculate_kpis(snapshot, -5)
+
+
+
+def test_comparison_uses_explicit_after_dark_flags_at_fixed_25_minute_cutoff():
+    reference = pd.DataFrame(
+        {
+            "cell_id": ["NEW", "ALREADY", "IMPROVED", "STILL"],
+            "date": ["2026-11-27"] * 4,
+            "population": [10_000, 900, 7_000, 500],
+            "service_available": [True, True, True, True],
+            "access_time_min": [20.0, 35.0, 35.0, 20.0],
+        }
+    )
+    selected = pd.DataFrame(
+        {
+            "cell_id": ["NEW", "ALREADY", "IMPROVED", "STILL"],
+            "date": ["2026-11-27"] * 4,
+            "population": [10_000, 900, 7_000, 500],
+            "service_available": [False, True, True, True],
+            "access_time_min": [float("nan"), 45.0, 20.0, 15.0],
+            "newly_affected": [True, False, False, False],
+            "already_affected": [False, True, False, False],
+            "improved": [False, False, True, False],
+            "remains_accessible": [False, False, False, True],
+        }
+    )
+
+    comparison = comparison_by_cell(reference, selected, 25)
+    statuses = comparison.set_index("cell_id")["transition_status"].to_dict()
+
+    assert statuses == {
+        "NEW": "Neu betroffen",
+        "ALREADY": "Bereits betroffen",
+        "IMPROVED": "Verbesserte Erreichbarkeit",
+        "STILL": "Weiterhin erreichbar",
+    }
+    assert comparison.loc[
+        comparison["transition_status"] == "Neu betroffen", "population"
+    ].sum() == 10_000
+
+
+def test_non_25_minute_cutoff_recalculates_transitions_instead_of_using_fixed_flags():
+    reference = pd.DataFrame(
+        {
+            "cell_id": ["A"],
+            "date": ["2026-11-27"],
+            "population": [100],
+            "service_available": [True],
+            "access_time_min": [20.0],
+        }
+    )
+    selected = pd.DataFrame(
+        {
+            "cell_id": ["A"],
+            "date": ["2026-11-27"],
+            "population": [100],
+            "service_available": [True],
+            "access_time_min": [30.0],
+            "newly_affected": [True],
+            "already_affected": [False],
+            "improved": [False],
+            "remains_accessible": [False],
+        }
+    )
+
+    at_25 = comparison_by_cell(reference, selected, 25)
+    at_15 = comparison_by_cell(reference, selected, 15)
+
+    assert at_25.loc[0, "transition_status"] == "Neu betroffen"
+    assert at_15.loc[0, "transition_status"] == "Bereits betroffen"
