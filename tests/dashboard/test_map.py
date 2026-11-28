@@ -49,7 +49,7 @@ def test_map_tooltip_contains_human_readable_synthetic_disclosure():
     deck = create_mobility_map(snapshot, synthetic=True)
     frame = build_mobility_map_data(snapshot, synthetic=True)
 
-    assert "Synthetisches Test-Wohngebiet" in MOBILITY_TOOLTIP_HTML
+    assert "{area_label}" in MOBILITY_TOOLTIP_HTML
     assert "Einwohner:" in MOBILITY_TOOLTIP_HTML
     assert "Wartezeit:" in MOBILITY_TOOLTIP_HTML
     assert "Zugangszeit:" in MOBILITY_TOOLTIP_HTML
