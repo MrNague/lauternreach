@@ -38,7 +38,10 @@ unset LAUTERNREACH_DATA_PATH
 ## Tests
 
 ~~~bash
-uv run --no-project --python 3.11 --with pytest --with pandas --with numpy python -m pytest tests/dashboard -q
+uv run --no-project --python 3.11 \
+  --with pytest --with pandas --with numpy \
+  --with folium --with streamlit --with streamlit-folium \
+  python -m pytest tests/dashboard -q
 ~~~
 
 ## Testdaten und Datenschnittstelle
