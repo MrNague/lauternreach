@@ -1,15 +1,22 @@
-"""Tests für echte Mobility-Lab-Daten und Vorher-Nachher-Karten."""
+"""Tests für echte Mobility-Lab-Daten und performante Vorher-Nachher-Karten."""
+
+import json
 
 import pandas as pd
 import pytest
 
 from dashboard.components.mobility_lab_map import (
-    create_optimization_map, map_data_for_trip_count, optimization_map_bounds,
+    build_optimization_map_data,
+    create_optimization_map,
+    map_data_for_trip_count,
+    optimization_map_bounds,
     optimization_status_color,
 )
 from dashboard.utils.mobility_lab_data import (
-    build_optimization_curve, load_optimization_map,
-    load_optimization_results, load_simulation_scenarios,
+    build_optimization_curve,
+    load_optimization_map,
+    load_optimization_results,
+    load_simulation_scenarios,
 )
 
 
@@ -130,38 +137,47 @@ def test_map_colors_show_before_and_simulated_states():
     assert optimization_status_color(data.loc["C"], "after") == "#C65C4C"
 
 
-def test_before_after_maps_share_bounds_and_never_draw_routes():
+def test_before_after_maps_share_the_same_webgl_camera_and_draw_no_routes():
     data = map_rows()
     bounds = optimization_map_bounds(data)
-    before_html = create_optimization_map(data, "before", bounds).get_root().render()
-    after_html = create_optimization_map(data, "after", bounds).get_root().render()
-    def fitted_bounds(rendered):
-        return rendered.split("fitBounds(", 1)[1].split(");", 1)[0]
-    assert fitted_bounds(before_html) == fitted_bounds(after_html)
-    assert "#398778" in after_html
-    assert "#38A6A0" in after_html
-    assert "#C65C4C" in after_html
-    assert "L.polyline" not in after_html
+    before = create_optimization_map(data, "before", bounds)
+    after = create_optimization_map(data, "after", bounds)
 
+    before_view = before.initial_view_state
+    after_view = after.initial_view_state
+    assert before_view.latitude == after_view.latitude
+    assert before_view.longitude == after_view.longitude
+    assert before_view.zoom == after_view.zoom
+    assert len(before.layers) == 1
+    assert len(after.layers) == 1
+    assert before.layers[0].type == "ScatterplotLayer"
+    assert after.layers[0].type == "ScatterplotLayer"
+    after_spec = json.loads(after.to_json())
+    assert len(after_spec["layers"][0]["data"]) == len(data)
+
+
+def test_map_data_selection_never_substitutes_another_trip_count():
+    source = map_rows()
+    assert map_data_for_trip_count(source, 1)["cell_id"].tolist() == ["A", "B", "C"]
+    assert map_data_for_trip_count(source, 5).empty
 
 
 def test_zero_trip_map_reuses_the_original_state_without_simulated_gain():
     source = map_rows()
     baseline = map_data_for_trip_count(source, 0).set_index("cell_id")
-
     assert baseline["reachable_after"].equals(baseline["reachable_before"])
     assert not baseline["newly_reached"].any()
     assert baseline.loc["B", "access_after_min"] == baseline.loc["B", "access_before_min"]
     assert baseline["additional_trips"].eq(0).all()
 
 
-def test_map_data_selection_never_substitutes_another_trip_count():
-    source = map_rows()
-
-    assert map_data_for_trip_count(source, 1)["cell_id"].tolist() == ["A", "B", "C"]
-    assert map_data_for_trip_count(source, 5).empty
-
-
 def test_map_data_rejects_out_of_range_trip_count():
     with pytest.raises(ValueError, match="zwischen 0 und 10"):
         map_data_for_trip_count(map_rows(), 11)
+
+
+def test_optimization_map_data_uses_all_three_requested_colours():
+    prepared = build_optimization_map_data(map_rows(), "after").set_index("status_label")
+    assert tuple(prepared.loc["Weiterhin erreichbar", ["red", "green", "blue"]]) == (57, 135, 120)
+    assert tuple(prepared.loc["Neu erreichbar", ["red", "green", "blue"]]) == (56, 166, 160)
+    assert tuple(prepared.loc["Weiterhin betroffen", ["red", "green", "blue"]]) == (198, 92, 76)
