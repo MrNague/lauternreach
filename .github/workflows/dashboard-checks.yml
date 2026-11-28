@@ -5,6 +5,7 @@ on:
     branches:
       - feat/dashboard
       - feat/jury-readiness
+      - feat/dashboard-performance
     paths:
       - "dashboard/**"
       - "tests/dashboard/**"
@@ -34,7 +35,7 @@ jobs:
       - name: Install dashboard dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy pandas pyarrow pytest streamlit plotly folium streamlit-folium
+          python -m pip install numpy pandas pyarrow pytest streamlit plotly pydeck
 
       - name: Check Python syntax
         run: python -m compileall -q dashboard tests/dashboard
@@ -45,11 +46,10 @@ jobs:
       - name: Check dashboard imports
         run: |
           python - <<'PY'
-          import folium
           import pandas
           import pyarrow
           import plotly
+          import pydeck
           import streamlit
-          import streamlit_folium
           print("Dashboard dependencies imported successfully.")
           PY

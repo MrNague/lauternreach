@@ -1,27 +1,28 @@
-"""Vorher-Nachher-Karten der räumlichen Wirkung zusätzlicher Busfahrten."""
+"""Vorher-Nachher-Karten der Optimierung mit einem GPU-beschleunigten WebGL-Layer."""
 
 from __future__ import annotations
 
-import html
-import folium
 import pandas as pd
 import streamlit as st
-from streamlit_folium import st_folium
+
+from dashboard.components.map_renderer import (
+    create_scatter_deck,
+    map_bounds,
+    render_scatter_deck,
+)
+
 
 GREEN, BLUE, RED = "#398778", "#38A6A0", "#C65C4C"
-INK, MUTED = "#102B40", "#65788A"
+COLOR_RGB = {
+    GREEN: (57, 135, 120),
+    BLUE: (56, 166, 160),
+    RED: (198, 92, 76),
+}
 
 
 def optimization_map_bounds(data: pd.DataFrame) -> list[list[float]]:
-    if data.empty:
-        raise ValueError("Für die Karte liegen keine Wohngebiete vor.")
-    south, north = float(data.latitude.min()), float(data.latitude.max())
-    west, east = float(data.longitude.min()), float(data.longitude.max())
-    if north - south < 0.002:
-        south, north = south - 0.001, north + 0.001
-    if east - west < 0.002:
-        west, east = west - 0.001, east + 0.001
-    return [[south, west], [north, east]]
+    """Kompatible Schnittstelle für den gemeinsamen Karten-Ausschnitt."""
+    return map_bounds(data)
 
 
 def map_data_for_trip_count(data: pd.DataFrame, trip_count: int) -> pd.DataFrame:
@@ -68,72 +69,71 @@ def _minutes(value: object) -> str:
     )
 
 
-def create_optimization_map(
-    data: pd.DataFrame, view: str, bounds: list[list[float]]
-) -> folium.Map:
-    """Zeichnet nur Zellmittelpunkte aus der Ergebnisdatei, keine Routenlinien."""
+def build_optimization_map_data(data: pd.DataFrame, view: str) -> pd.DataFrame:
+    """Bereitet eine kompakte WebGL-Tabelle mit echten Bevölkerungszellen auf."""
     if view not in {"before", "after"}:
         raise ValueError("view muss 'before' oder 'after' sein.")
-    center = [
-        (bounds[0][0] + bounds[1][0]) / 2,
-        (bounds[0][1] + bounds[1][1]) / 2,
-    ]
-    map_object = folium.Map(
-        location=center, zoom_start=13, tiles="OpenStreetMap",
-        control_scale=True, prefer_canvas=True,
-    )
-    for _, row in data.iterrows():
-        before, after, newly = (
-            bool(row["reachable_before"]),
-            bool(row["reachable_after"]),
-            bool(row["newly_reached"]),
-        )
-        color = optimization_status_color(row, view)
-        if view == "before":
-            status, time_value = (
-                ("Erreichbar", _minutes(row["access_before_min"]))
-                if before else ("Betroffen", _minutes(row["access_before_min"]))
-            )
-        elif before and after:
-            status, time_value = "Weiterhin erreichbar", _minutes(row["access_after_min"])
-        elif newly or (not before and after):
-            status, time_value = "Neu erreichbar", _minutes(row["access_after_min"])
-        else:
-            status, time_value = "Weiterhin betroffen", _minutes(row["access_after_min"])
-        people = f"{int(row['population']):,}".replace(",", ".")
-        popup = f"""
-        <div style="font:13px/1.55 Arial,sans-serif;color:{INK};min-width:190px;">
-          <strong>Wohngebiet</strong><br>
-          Einwohner: <strong>{people}</strong><br>
-          Zustand: {html.escape(status)}<br>
-          Zeit bis zum Bus: {html.escape(time_value)}<br>
-          <span style="font-size:11px;color:{MUTED}">
-            {"Ausgangslage" if view == "before" else "Simuliertes Ergebnis"}
-          </span>
-        </div>
-        """
-        folium.CircleMarker(
-            location=(float(row.latitude), float(row.longitude)),
-            radius=4.5, color=color, weight=0.8, fill=True,
-            fill_color=color, fill_opacity=0.86,
-            tooltip=f"{people} Einwohner · {status}",
-            popup=folium.Popup(popup, max_width=270),
-        ).add_to(map_object)
+    required = {
+        "latitude", "longitude", "population", "reachable_before",
+        "reachable_after", "newly_reached",
+    }
+    missing = sorted(required - set(data.columns))
+    if missing:
+        raise ValueError(f"Für die Optimierungskarte fehlen Spalten: {missing}")
+    if data.empty:
+        raise ValueError("Für die Optimierungskarte liegen keine Wohngebiete vor.")
 
-    legend = f"""
-    <div style="position:fixed;bottom:20px;left:20px;z-index:9999;
-      background:#fff;border:1px solid #D8E1E9;border-radius:9px;
-      padding:10px 12px;box-shadow:0 1px 5px rgba(16,43,64,.12);
-      font:12px/1.7 Arial,sans-serif;color:{INK};">
-      <strong>Was zeigt die Karte?</strong><br>
-      <span style="color:{GREEN}">●</span> Weiterhin erreichbar<br>
-      <span style="color:{BLUE}">●</span> Neu erreichbar<br>
-      <span style="color:{RED}">●</span> Weiterhin betroffen
+    frame = data.copy()
+    before = frame["reachable_before"].astype(bool)
+    after = frame["reachable_after"].astype(bool)
+    newly = frame["newly_reached"].astype(bool)
+    if view == "before":
+        status = pd.Series("Weiterhin betroffen", index=frame.index, dtype="string")
+        status.loc[before] = "Weiterhin erreichbar"
+    else:
+        status = pd.Series("Weiterhin betroffen", index=frame.index, dtype="string")
+        status.loc[before & after] = "Weiterhin erreichbar"
+        status.loc[newly | (~before & after)] = "Neu erreichbar"
+
+    colors = status.map({
+        "Weiterhin erreichbar": GREEN,
+        "Neu erreichbar": BLUE,
+        "Weiterhin betroffen": RED,
+    }).map(COLOR_RGB)
+    frame["status_label"] = status
+    frame["red"] = colors.map(lambda color: color[0]).astype("uint8")
+    frame["green"] = colors.map(lambda color: color[1]).astype("uint8")
+    frame["blue"] = colors.map(lambda color: color[2]).astype("uint8")
+    frame["radius_m"] = 48
+    frame["population_label"] = frame["population"].map(
+        lambda value: f"{int(value):,}".replace(",", ".")
+    )
+    access_column = "access_before_min" if view == "before" else "access_after_min"
+    frame["access_label"] = frame[access_column].map(_minutes)
+    return frame[
+        [
+            "latitude", "longitude", "red", "green", "blue", "radius_m",
+            "population_label", "status_label", "access_label",
+        ]
+    ].reset_index(drop=True)
+
+
+def create_optimization_map(
+    data: pd.DataFrame,
+    view: str,
+    bounds: list[list[float]],
+):
+    """Erzeugt nur berechnete Wohngebiets-Zellen und zeichnet keine Linien."""
+    frame = build_optimization_map_data(data, view)
+    tooltip = """
+    <div style="font-family:Arial,sans-serif;line-height:1.55;min-width:175px;">
+      <strong>Wohngebiet</strong><br/>
+      Einwohner: <strong>{population_label}</strong><br/>
+      Zustand: <strong>{status_label}</strong><br/>
+      Zeit bis zum Bus: {access_label}
     </div>
     """
-    map_object.get_root().html.add_child(folium.Element(legend))
-    map_object.fit_bounds(bounds, padding=(28, 28), max_zoom=14)
-    return map_object
+    return create_scatter_deck(frame, bounds, tooltip)
 
 
 def render_optimization_map(
@@ -143,8 +143,8 @@ def render_optimization_map(
     map_key: str,
     height: int = 560,
 ) -> None:
-    map_object = create_optimization_map(data, view, bounds)
-    st_folium(map_object, width=None, height=height, key=map_key, returned_objects=[])
+    deck = create_optimization_map(data, view, bounds)
+    render_scatter_deck(deck, map_key=map_key, height=height)
     if view == "before":
         st.caption(
             "Ausgangslage: Grün bedeutet, dass ein Bus innerhalb des Zeitlimits erreichbar ist; "

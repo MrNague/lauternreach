@@ -24,10 +24,12 @@ from dashboard.utils.data_loader import (
     distance_method_description,
     distance_method_label,
     is_synthetic_dataset,
-    load_data,
     resolve_data_path,
 )
-from dashboard.utils.metrics import get_hourly_metrics
+from dashboard.utils.performance_cache import (
+    get_hourly_metrics_cached,
+    load_dashboard_data_cached,
+)
 
 
 st.set_page_config(
@@ -35,12 +37,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-
-@st.cache_data(show_spinner=False)
-def get_dashboard_data(data_path: str):
-    """Lädt und validiert die vom Data-Engineering-Team bereitgestellten Ergebnisse."""
-    return load_data(data_path)
 
 
 def apply_styles() -> None:
@@ -215,7 +211,14 @@ def render_header(method_label: str) -> None:
     )
 
 
-def render_overview(data, synthetic: bool, method_description: str) -> None:
+def render_overview(
+    data,
+    synthetic: bool,
+    method_description: str,
+    data_path: str,
+    data_mtime_ns: int,
+    data_size: int,
+) -> None:
     """Erzählt die zentrale Freitagsgeschichte und zeigt den Kartenvergleich zuerst."""
     st.markdown("## Gleicher Wohnort. Andere Uhrzeit.")
     st.markdown(
@@ -272,7 +275,9 @@ def render_overview(data, synthetic: bool, method_description: str) -> None:
         "deshalb werden keine Flächenumrisse geschätzt."
     )
 
-    hourly = get_hourly_metrics(data, "2026-11-27", 25)
+    hourly = get_hourly_metrics_cached(
+        data_path, data_mtime_ns, data_size, "2026-11-27", 25
+    )
     render_charts(
         hourly,
         transitions,
@@ -313,7 +318,10 @@ def main() -> None:
     apply_styles()
     data_path = resolve_data_path()
     try:
-        data = get_dashboard_data(str(data_path))
+        data_stat = data_path.stat()
+        data = load_dashboard_data_cached(
+            str(data_path), data_stat.st_mtime_ns, data_stat.st_size
+        )
         synthetic = is_synthetic_dataset(data, data_path)
     except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
         st.error(f"Die echten Analyseergebnisse konnten nicht geladen werden: {exc}")
@@ -370,9 +378,22 @@ def main() -> None:
     st.divider()
 
     if selected_section == sections[0]:
-        render_overview(data, synthetic=False, method_description=method_description)
+        render_overview(
+            data,
+            synthetic=False,
+            method_description=method_description,
+            data_path=str(data_path),
+            data_mtime_ns=data_stat.st_mtime_ns,
+            data_size=data_stat.st_size,
+        )
     elif selected_section == sections[1]:
-        render_mobility_atlas(data, synthetic=False)
+        render_mobility_atlas(
+            data,
+            synthetic=False,
+            data_path=str(data_path),
+            data_mtime_ns=data_stat.st_mtime_ns,
+            data_size=data_stat.st_size,
+        )
     elif selected_section == sections[2]:
         render_mobility_lab()
     else:

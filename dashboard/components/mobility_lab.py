@@ -99,6 +99,7 @@ def _render_charts(curve: pd.DataFrame, selected: int) -> None:
     )
 
 
+@st.fragment
 def render_mobility_lab(data_dir: str | Path = DEFAULT_SIMULATION_DIR) -> None:
     st.markdown("## Was könnten wir verbessern?")
     st.markdown(

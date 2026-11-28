@@ -1,10 +1,14 @@
-"""Regressionstests für die Kartenfarben und Pop-ups des Dashboards."""
+"""Regressionstests für die performanten WebGL-Karten des Dashboards."""
+
+import json
 
 import pandas as pd
 
 from dashboard.components.mobility_map import (
     _status_color,
     _transition_color,
+    MOBILITY_TOOLTIP_HTML,
+    build_mobility_map_data,
     create_mobility_map,
 )
 from dashboard.utils.data_loader import DEFAULT_SYNTHETIC_DATA_PATH, load_data
@@ -19,83 +23,82 @@ def test_map_uses_all_six_accessibility_states():
         (False, float("nan"), "#536273"),
         (True, float("nan"), "#CBD5E1"),
     ]
-
     for service_available, access_time, expected_color in cases:
-        row = pd.Series(
-            {
-                "service_available": service_available,
-                "access_time_min": access_time,
-            }
-        )
+        row = pd.Series({
+            "service_available": service_available,
+            "access_time_min": access_time,
+        })
         assert _status_color(row) == expected_color
 
 
-def test_synthetic_map_popups_disclose_synthetic_cells():
+def test_webgl_map_uses_one_scatterplot_layer_for_all_cells():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 23)]
-    rendered_map = create_mobility_map(snapshot, synthetic=True).get_root().render()
+    snapshot = data.loc[data["hour"] == 23]
+    deck = create_mobility_map(snapshot, synthetic=True)
+    spec = json.loads(deck.to_json())
 
-    assert "Synthetische Zelle" in rendered_map
-    assert "Kein Abfahrtangebot" in rendered_map
-    assert "Wartezeit:" in rendered_map
-    assert "Zugangszeit:" in rendered_map
+    assert len(spec["layers"]) == 1
+    assert spec["layers"][0]["@@type"] == "ScatterplotLayer"
+    assert len(spec["layers"][0]["data"]) == len(snapshot)
+    assert spec["layers"][0]["pickable"] is True
 
 
-def test_external_map_popups_do_not_call_cells_synthetic():
+def test_map_tooltip_contains_human_readable_synthetic_disclosure():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)]
-    rendered_map = create_mobility_map(snapshot, synthetic=False).get_root().render()
+    snapshot = data.loc[data["hour"] == 23]
+    deck = create_mobility_map(snapshot, synthetic=True)
+    frame = build_mobility_map_data(snapshot, synthetic=True)
 
-    assert "Bevölkerungszelle" in rendered_map
-    assert "Synthetische Zelle" not in rendered_map
+    assert "{area_label}" in MOBILITY_TOOLTIP_HTML
+    assert "Einwohner:" in MOBILITY_TOOLTIP_HTML
+    assert "Wartezeit:" in MOBILITY_TOOLTIP_HTML
+    assert "Zugangszeit:" in MOBILITY_TOOLTIP_HTML
+    assert frame["area_label"].eq("Synthetisches Test-Wohngebiet").all()
+    assert len(deck.layers) == 1
 
 
-def test_map_is_centered_on_kaiserslautern():
+def test_external_map_tooltip_uses_residential_cells_not_synthetic_label():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 20)]
-    rendered_map = create_mobility_map(snapshot).get_root().render()
+    snapshot = data.loc[data["hour"] == 12]
+    frame = build_mobility_map_data(snapshot, synthetic=False)
 
-    assert "49.4401" in rendered_map
-    assert "7.7491" in rendered_map
-    assert "Kaiserslautern" in rendered_map
-
+    assert frame["area_label"].eq("Wohngebiet").all()
+    assert not frame["area_label"].str.contains("Synthetisch").any()
 
 
-def test_map_uses_openstreetmap_tiles_without_cartodb_warning():
-    import warnings
-
+def test_map_is_centered_on_the_actual_kaiserslautern_cells():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[(data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)]
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        rendered_map = create_mobility_map(snapshot).get_root().render()
+    snapshot = data.loc[data["hour"] == 20]
+    view = create_mobility_map(snapshot).initial_view_state
 
-    assert "tile.openstreetmap.org" in rendered_map
-    assert not any("CartoDB tiles now require an API key" in str(item.message) for item in caught)
+    assert snapshot["latitude"].min() <= view.latitude <= snapshot["latitude"].max()
+    assert snapshot["longitude"].min() <= view.longitude <= snapshot["longitude"].max()
 
 
-
-def test_day_and_evening_comparison_maps_use_the_same_geographic_extent():
+def test_day_and_evening_maps_have_the_same_initial_view():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    first_date = data["date"].iloc[0]
-    day = data.loc[(data["date"] == first_date) & (data["hour"] == 12)]
-    evening = data.loc[(data["date"] == first_date) & (data["hour"] == 20)]
+    day = data.loc[data["hour"] == 12]
+    evening = data.loc[data["hour"] == 20]
+    day_view = create_mobility_map(day).initial_view_state
+    evening_view = create_mobility_map(evening).initial_view_state
 
-    day_html = create_mobility_map(day).get_root().render()
-    evening_html = create_mobility_map(evening).get_root().render()
-
-    def bounds_configuration(rendered_html):
-        return rendered_html.split("fitBounds(", 1)[1].split(");", 1)[0]
-
-    assert bounds_configuration(day_html) == bounds_configuration(evening_html)
+    assert day_view.latitude == evening_view.latitude
+    assert day_view.longitude == evening_view.longitude
+    assert day_view.zoom == evening_view.zoom
 
 
+def test_map_uses_public_carto_basemap_style_without_an_api_key():
+    deck = create_mobility_map(
+        load_data(DEFAULT_SYNTHETIC_DATA_PATH).query("hour == 12")
+    )
+    spec = json.loads(deck.to_json())
 
-def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
+    assert spec.get("mapStyle") is None
+
+
+def test_external_map_data_explains_availability_and_nearest_stop():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[
-        (data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)
-    ].copy()
+    snapshot = data.loc[data["hour"] == 12].copy()
     snapshot["nearest_stop_id"] = "STOP-42"
     snapshot["nearest_stop_name"] = "Hauptbahnhof"
     snapshot["distance_method"] = "straight_line"
@@ -104,16 +107,15 @@ def test_external_map_popups_explain_60_minute_availability_and_nearest_stop():
     snapshot.loc[unavailable_index, "waiting_time_min"] = float("nan")
     snapshot.loc[unavailable_index, "access_time_min"] = float("nan")
 
-    rendered_map = create_mobility_map(snapshot, synthetic=False).get_root().render()
+    frame = build_mobility_map_data(snapshot, synthetic=False)
 
-    assert "Hauptbahnhof" in rendered_map
-    assert "STOP-42" in rendered_map
-    assert "straight_line" in rendered_map
-    assert "60-Minuten-Horizont" in rendered_map
+    assert "Hauptbahnhof" in frame["stop_label"].tolist()
+    assert any("STOP-42" in value for value in frame["stop_id_label"].tolist())
+    assert "straight_line" in frame["method_label"].tolist()
+    assert "Keine passende Abfahrt im 60-Minuten-Horizont" in frame["status_label"].tolist()
 
 
-
-def test_transition_map_has_all_four_requested_categories_and_unknown_state():
+def test_transition_map_preserves_all_requested_categories_and_colors():
     cases = [
         ("Weiterhin erreichbar", "#398778"),
         ("Neu betroffen", "#C65C4C"),
@@ -126,20 +128,11 @@ def test_transition_map_has_all_four_requested_categories_and_unknown_state():
         assert _transition_color(row) == expected_color
 
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
-    snapshot = data.loc[
-        (data["date"] == data["date"].iloc[0]) & (data["hour"] == 12)
-    ].head(5).copy()
-    snapshot["transition_status"] = [
-        "Weiterhin erreichbar",
-        "Neu betroffen",
-        "Bereits betroffen",
-        "Verbesserte Erreichbarkeit",
-        "Keine Daten",
-    ]
-    rendered_map = create_mobility_map(
-        snapshot, synthetic=False, transition=True
-    ).get_root().render()
+    snapshot = data.loc[data["hour"] == 12].head(5).copy()
+    snapshot["transition_status"] = [label for label, _ in cases]
+    frame = build_mobility_map_data(snapshot, transition=True)
 
-    for label, color in cases:
-        assert label in rendered_map
-        assert color in rendered_map
+    for label, expected_color in cases:
+        matching = frame.loc[frame["status_label"] == label].iloc[0]
+        rgb = tuple(int(matching[column]) for column in ("red", "green", "blue"))
+        assert rgb == tuple(bytes.fromhex(expected_color[1:]))
