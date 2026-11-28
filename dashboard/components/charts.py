@@ -12,6 +12,7 @@ def render_charts(
     comparison: pd.DataFrame,
     after_dark: bool,
     synthetic: bool = True,
+    threshold: int = 25,
 ) -> None:
     """Zeigt Tagesverlauf und die Zellen mit dem größten Handlungsbedarf."""
     left, right = st.columns(2, gap="large")
@@ -35,12 +36,12 @@ def render_charts(
         st.plotly_chart(figure, use_container_width=True)
 
     with right:
-        st.markdown("### Betroffene Einwohner im Tagesverlauf")
+        st.markdown(f"### Nicht innerhalb von {threshold} Minuten erreichbare Einwohner")
         figure = px.bar(
             hourly,
             x="hour",
             y="affected_population",
-            labels={"hour": "Uhrzeit", "affected_population": "Betroffene Einwohner"},
+            labels={"hour": "Uhrzeit", "affected_population": f"Nicht innerhalb von {threshold} Minuten erreichbar"},
         )
         figure.update_layout(
             height=330,
