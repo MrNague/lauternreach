@@ -60,16 +60,33 @@ def render_methodology(data: pd.DataFrame) -> None:
     )
     st.info(method_description)
 
-    with st.expander("Was bedeutet Dijkstra?", expanded=False):
-        st.write(
-            "Statt eine gerade Linie zwischen Wohngebiet und Haltestelle zu messen, "
-            "sucht das Modell einen Weg durch das verfügbare Fußwegenetz. Dabei werden "
-            "die möglichen Wegabschnitte Schritt für Schritt berücksichtigt. "
-            "So können Umwege und die tatsächliche Lage von Wegen in die Gehzeit eingehen."
-        )
-        st.caption(
-            f"Im geladenen Datensatz ist als Berechnungsverfahren ausgewiesen: {method_label}."
-        )
+    normalized_method = method_label.lower()
+    if "dijkstra" in normalized_method or "fußwegenetz" in normalized_method or "netzwerkbasiert" in normalized_method:
+        with st.expander("Wie berechnet das Fußwegenetz den Weg?", expanded=False):
+            st.write(
+                "Statt eine gerade Linie zwischen Wohngebiet und Haltestelle zu messen, "
+                "sucht das Modell einen Weg durch das verfügbare Fußwegenetz. Dabei werden "
+                "mögliche Wegabschnitte Schritt für Schritt berücksichtigt. "
+                "So können Umwege und die tatsächliche Lage von Wegen in die Gehzeit eingehen."
+            )
+            st.caption(
+                f"Im geladenen Datensatz ist als Berechnungsverfahren ausgewiesen: {method_label}."
+            )
+    elif "luftlinie" in normalized_method:
+        with st.expander("Was bedeutet Luftlinienentfernung?", expanded=False):
+            st.write(
+                "Hier wird die direkte Entfernung zwischen Wohngebiet und Haltestelle "
+                "betrachtet. Tatsächliche Wege können länger sein, zum Beispiel wenn "
+                "Straßen, Wege oder Querungsmöglichkeiten einen Umweg erfordern."
+            )
+            st.caption(
+                "Die angezeigten Ergebnisse stammen aus der Luftlinien-Methode; "
+                "sie bilden keine vollständigen Fußwege über das Straßennetz ab."
+            )
+    else:
+        with st.expander("Wie wurde der Weg berechnet?", expanded=False):
+            st.write(method_description)
+            st.caption(f"Im Datensatz ausgewiesene Methode: {method_label}.")
 
     st.markdown("### Warum macht die Berechnungsmethode einen Unterschied?")
     comparison = pd.DataFrame(
