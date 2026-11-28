@@ -136,6 +136,28 @@ def comparison_by_cell(
         "Verbesserte Erreichbarkeit"
     )
     result["transition_status"] = transition
+
+    # The enriched release provides explicit, precomputed transitions against
+    # the noon reference. Use those only at their fixed 25-minute definition;
+    # other interactive thresholds continue to be calculated from access times.
+    flag_columns = {
+        "remains_accessible": "Weiterhin erreichbar",
+        "newly_affected": "Neu betroffen",
+        "already_affected": "Bereits betroffen",
+        "improved": "Verbesserte Erreichbarkeit",
+    }
+    if threshold == 25 and all(column in selected.columns for column in flag_columns):
+        selected_flags = (
+            selected.set_index("cell_id")[list(flag_columns)]
+            .reindex(result["cell_id"].astype(str))
+        )
+        explicit_transition = pd.Series(
+            "Keine Daten", index=result.index, dtype="string"
+        )
+        for flag, label in flag_columns.items():
+            explicit_transition.loc[selected_flags[flag].fillna(False).to_numpy()] = label
+        result["transition_status"] = explicit_transition
+
     result["additional_affected_population"] = result["population"].where(
         base_reachable & current_known & ~current_reachable, 0
     )
