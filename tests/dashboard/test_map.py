@@ -47,11 +47,14 @@ def test_map_tooltip_contains_human_readable_synthetic_disclosure():
     data = load_data(DEFAULT_SYNTHETIC_DATA_PATH)
     snapshot = data.loc[data["hour"] == 23]
     deck = create_mobility_map(snapshot, synthetic=True)
-    tooltip = deck.tooltip["html"]
-    assert "Synthetisches Test-Wohngebiet" in tooltip
-    assert "Einwohner:" in tooltip
-    assert "Wartezeit:" in tooltip
-    assert "Zugangszeit:" in tooltip
+    frame = build_mobility_map_data(snapshot, synthetic=True)
+
+    assert "Synthetisches Test-Wohngebiet" in MOBILITY_TOOLTIP_HTML
+    assert "Einwohner:" in MOBILITY_TOOLTIP_HTML
+    assert "Wartezeit:" in MOBILITY_TOOLTIP_HTML
+    assert "Zugangszeit:" in MOBILITY_TOOLTIP_HTML
+    assert frame["area_label"].eq("Synthetisches Test-Wohngebiet").all()
+    assert len(deck.layers) == 1
 
 
 def test_external_map_tooltip_uses_residential_cells_not_synthetic_label():
