@@ -13,9 +13,16 @@ def _validate_snapshot(data: pd.DataFrame) -> None:
         raise ValueError("Eine Bevölkerungszelle ist im Zeitpunkt mehrfach vorhanden.")
 
 
+def _validate_threshold(threshold: int) -> None:
+    """Verhindert negative oder nicht ganzzahlige Zugangszeitgrenzen."""
+    if isinstance(threshold, bool) or int(threshold) != threshold or threshold < 0:
+        raise ValueError("Der Grenzwert muss eine nicht-negative ganze Minutenzahl sein.")
+
+
 def calculate_kpis(data: pd.DataFrame, threshold: int) -> dict[str, float | int]:
     """Berechnet Erreichbarkeit und Einwohnerzahlen ohne Mehrfachzählung über Stunden."""
     _validate_snapshot(data)
+    _validate_threshold(threshold)
     snapshot = data.copy()
     population = snapshot["population"].astype(float)
     offered = snapshot["service_available"].astype(bool)
@@ -61,6 +68,26 @@ def comparison_by_cell(
     """Vergleicht zwei Zeitpunkte zellweise und markiert neu betroffene Einwohner."""
     _validate_snapshot(reference)
     _validate_snapshot(selected)
+    _validate_threshold(threshold)
+
+    reference_cells = set(reference["cell_id"].astype(str))
+    selected_cells = set(selected["cell_id"].astype(str))
+    if reference_cells != selected_cells:
+        raise ValueError(
+            "Tagesreferenz und ausgewählte Uhrzeit müssen dieselbe Menge an Bevölkerungszellen enthalten. "
+            "Fehlende Zell-Zeit-Kombinationen müssen als fehlende Daten explizit abgebildet werden."
+        )
+    if "date" in reference.columns and "date" in selected.columns:
+        reference_dates = set(reference["date"].astype(str))
+        selected_dates = set(selected["date"].astype(str))
+        if reference_dates != selected_dates:
+            raise ValueError("Der Tagesvergleich muss innerhalb desselben Kalendertags erfolgen.")
+
+    population_reference = reference.set_index("cell_id")["population"].sort_index()
+    population_selected = selected.set_index("cell_id")["population"].sort_index()
+    if not population_reference.equals(population_selected):
+        raise ValueError("Die Einwohnerzahl einer Bevölkerungszelle muss im Tagesvergleich konstant bleiben.")
+
     base = reference[["cell_id", "population", "service_available", "access_time_min"]].rename(
         columns={
             "population": "population_reference",
