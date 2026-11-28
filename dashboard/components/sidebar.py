@@ -24,6 +24,20 @@ def choose_default_hour(hours: list[int], preferred: int = DEFAULT_ANALYSIS_HOUR
     return preferred if preferred in hours else min(hours, key=lambda hour: abs(hour - preferred))
 
 
+def format_date_german(value: str) -> str:
+    """Formatiert Datum und Wochentag unabhängig von der System-Locale auf Deutsch."""
+    parsed = pd.to_datetime(value)
+    weekdays = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+    months = (
+        "Januar", "Februar", "März", "April", "Mai", "Juni",
+        "Juli", "August", "September", "Oktober", "November", "Dezember",
+    )
+    return (
+        f"{weekdays[parsed.weekday()]}, {parsed.day:02d}. "
+        f"{months[parsed.month - 1]} {parsed.year}"
+    )
+
+
 def render_atlas_filters(data: pd.DataFrame) -> dict[str, object]:
     """Zeigt Datum, Tageszeit und Zeitgrenze direkt über dem Atlas."""
     dates = sorted(data["date"].dropna().astype(str).unique().tolist())
@@ -39,7 +53,7 @@ def render_atlas_filters(data: pd.DataFrame) -> dict[str, object]:
                 "Tag",
                 dates,
                 index=dates.index(default_date),
-                format_func=lambda value: pd.to_datetime(value).strftime("%A, %d.%m.%Y"),
+                format_func=format_date_german,
                 key="atlas_date",
             )
 
