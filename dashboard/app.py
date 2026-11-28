@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from datetime import date
+from pathlib import Path
 
 import streamlit as st
 
@@ -23,9 +25,9 @@ st.set_page_config(
 
 
 @st.cache_data(show_spinner=False)
-def get_dashboard_data():
-    """Lädt und validiert den mitgelieferten synthetischen Beispieldatensatz."""
-    return load_data()
+def get_dashboard_data(data_path: str | None):
+    """Lädt und validiert die konfigurierte CSV-Datei oder die synthetischen Testdaten."""
+    return load_data(data_path)
 
 
 def apply_styles() -> None:
@@ -54,19 +56,28 @@ def main() -> None:
 
     st.title("LauternReach")
     st.subheader("Wie gut ist Kaiserslautern erreichbar – auch nach 20 Uhr?")
-    st.markdown(
-        '<div class="synthetic-note"><strong>⚠ SYNTHETISCHE TESTDATEN</strong> · '
-        "Diese Demo verwendet ausschließlich künstlich erzeugte Bevölkerungszellen und "
-        "Fahrplanindikatoren. Die Werte sind keine Messungen, keine Zensusdaten und keine "
-        "echten GTFS-Fahrplandaten.</div>",
-        unsafe_allow_html=True,
-    )
-
+    configured_data_path = os.getenv("LAUTERNREACH_DATA_PATH", "").strip()
+    is_synthetic = not bool(configured_data_path)
     try:
-        data = get_dashboard_data()
-    except (OSError, ValueError, KeyError) as exc:
-        st.error(f"Die Testdaten konnten nicht geladen werden: {exc}")
+        data = get_dashboard_data(configured_data_path or None)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        st.error(f"Die Daten konnten nicht geladen oder validiert werden: {exc}")
         st.stop()
+
+    if is_synthetic:
+        st.markdown(
+            '<div class="synthetic-note"><strong>⚠ SYNTHETISCHE TESTDATEN</strong> · '
+            "Diese Demo verwendet ausschließlich künstlich erzeugte Bevölkerungszellen und "
+            "Fahrplanindikatoren. Die Werte sind keine Messungen, keine Zensusdaten und keine "
+            "echten GTFS-Fahrplandaten.</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        source_name = Path(configured_data_path).name
+        st.info(
+            f"Datengrundlage: **{source_name}** · Externe CSV-Datei aus der abgestimmten "
+            "Datenpipeline. Bitte Quelle und Zeitraum vor der Präsentation prüfen."
+        )
 
     filters = render_sidebar(data)
     selected_day = filters["date"]
@@ -108,12 +119,14 @@ def main() -> None:
         with left:
             st.markdown(f"### Tagesreferenz · {reference_hour:02d}:00 Uhr")
             render_mobility_map(
-                reference_data, threshold, map_key="map-day", height=470
+                reference_data, threshold, map_key="map-day", height=470,
+                synthetic=is_synthetic,
             )
         with right:
             st.markdown(f"### Ausgewählte Zeit · {selected_hour:02d}:00 Uhr")
             render_mobility_map(
-                selected_data, threshold, map_key="map-selected", height=470
+                selected_data, threshold, map_key="map-selected", height=470,
+                synthetic=is_synthetic,
             )
         worsened = int(comparison["additional_affected_population"].sum())
         st.info(
@@ -128,20 +141,22 @@ def main() -> None:
             f'{selected_hour:02d}:00 Uhr</p>',
             unsafe_allow_html=True,
         )
-        render_mobility_map(selected_data, threshold, map_key="map-main", height=560)
+        render_mobility_map(
+            selected_data, threshold, map_key="map-main", height=560,
+            synthetic=is_synthetic,
+        )
 
     st.markdown("## Entwicklung im Tagesverlauf")
     hourly = get_hourly_metrics(data, selected_day, threshold)
-    render_charts(hourly, comparison, selected_mode == "Day & After Dark")
+    render_charts(
+        hourly, comparison, selected_mode == "Day & After Dark",
+        synthetic=is_synthetic,
+    )
 
     with st.expander("Methodik und Datengrundlage"):
         st.markdown(
             f"""
-            **Datenherkunft:** Mitgelieferter, reproduzierbarer Beispieldatensatz
-            `dashboard/data/synthetic_mobility_testdaten.csv`. Er wurde ausschließlich
-            für die technische Entwicklung erzeugt. Die geplanten offiziellen Quellen
-            sind [42 Kaiserslautern – Daten](https://42kaiserslautern.de/data), GTFS,
-            Zensus und OpenStreetMap. Sie sind in dieser Demo noch nicht eingelesen.
+            **Datenherkunft:** {"Synthetische Entwicklungsdaten aus dashboard/data/synthetic_mobility_testdaten.csv" if is_synthetic else f"Externe CSV-Datei: {Path(configured_data_path).name}"}. Die synthetische Datei wurde ausschließlich für die technische Entwicklung erzeugt. Bei externen Daten müssen Quelle, Lizenz und Gültigkeitszeitraum dokumentiert werden.
 
             **Zugangszeit:** Gehzeit plus Wartezeit bis zu einem geeigneten Abfahrtsangebot.
             Ist kein Angebot verfügbar, bleiben Warte- und Zugangszeit leer; sie werden
@@ -163,16 +178,12 @@ def main() -> None:
             keine offiziellen Mobilitätsstandards. Die Karte verwendet dieselben
             Kategorien als Orientierung.
 
-            **Grenzen:** Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie die
-            Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte,
-            keine realen Zensusgeometrien oder Haltestellen. Die Analyse beschreibt den
-            Zugang zum ÖPNV und nicht die Erreichbarkeit eines beliebigen Reiseziels.
-            Geplante Fahrplandaten wären außerdem keine Echtzeitdaten.
+            **Grenzen:** {"Koordinaten, Einwohnerzahlen, Geh- und Wartezeiten sowie Verfügbarkeiten sind synthetisch. Die Karte markiert künstliche Zellmittelpunkte." if is_synthetic else "Die angezeigten Ergebnisse hängen von Vollständigkeit, räumlicher Auflösung und Gültigkeitszeitraum der bereitgestellten CSV-Datei ab."} Die Analyse beschreibt den Zugang zum ÖPNV und nicht die Erreichbarkeit eines beliebigen Reiseziels. Geplante Fahrplandaten sind keine Echtzeitdaten.
             """
         )
 
     st.caption(
-        "LauternReach · Hackathon 42 Kaiserslautern · Entwicklungsansicht mit synthetischen Testdaten"
+        "LauternReach · Hackathon 42 Kaiserslautern · " + ("synthetische Entwicklungsdaten" if is_synthetic else "externe Datenquelle")
     )
 
 
