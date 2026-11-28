@@ -1,4 +1,4 @@
-"""Kurzfassung der aktuellen Filterauswahl für eine schnelle Demo-Erzählung."""
+"""Kernaussage und alltagsnahe Einordnung für die Dashboard-Auswahl."""
 
 from __future__ import annotations
 
@@ -92,6 +92,67 @@ def build_story_insight(
     return headline, detail
 
 
+def build_everyday_explanation(
+    current: Mapping[str, float | int],
+    reference: Mapping[str, float | int],
+    selected_hour: int,
+    reference_hour: int,
+    threshold: int,
+    after_dark: bool,
+    synthetic: bool,
+) -> tuple[str, str]:
+    """Übersetzt Kennzahlen in Alltagssprache, ohne die Aussage zu überdehnen."""
+    source = (
+        "Im synthetischen Beispielszenario"
+        if synthetic
+        else "Im ausgewählten Datensatz"
+    )
+
+    if after_dark and selected_hour == reference_hour:
+        message = (
+            f"Du schaust gerade auf die Tagesreferenz um {reference_hour:02d}:00 Uhr. "
+            "Wähle eine andere Uhrzeit, um zu sehen, wie sich der Zugang am späteren "
+            "Tag verändert."
+        )
+    elif after_dark:
+        change = float(current["accessibility_pct"]) - float(reference["accessibility_pct"])
+        additional = int(current.get("additional_affected_population", 0))
+        if change < -0.05 and additional > 0:
+            message = (
+                f"{source} liegen um {selected_hour:02d}:00 Uhr Bevölkerungszellen mit "
+                f"insgesamt {_format_population(additional)} Einwohnern nicht mehr "
+                f"innerhalb der {threshold}-Minuten-Grenze, die sie um "
+                f"{reference_hour:02d}:00 Uhr noch eingehalten haben – oder dort gibt "
+                "es kein passendes Abfahrtangebot."
+            )
+        elif change > 0.05:
+            message = (
+                f"{source} ist der Zugang um {selected_hour:02d}:00 Uhr im Vergleich "
+                f"zu {reference_hour:02d}:00 Uhr für einen größeren Bevölkerungsanteil "
+                f"innerhalb von {threshold} Minuten möglich "
+                f"(plus {_format_percentage_points(change)})."
+            )
+        else:
+            message = (
+                f"{source} unterscheidet sich der Zugang um {selected_hour:02d}:00 Uhr "
+                f"nur wenig von der Tagesreferenz um {reference_hour:02d}:00 Uhr."
+            )
+    else:
+        message = (
+            f"Wenn du um {selected_hour:02d}:00 Uhr losmöchtest, zeigt dieser Wert, "
+            f"für welchen Anteil der Bevölkerung ein passendes Abfahrtangebot innerhalb "
+            f"von {threshold} Minuten erreichbar ist: "
+            f"{_format_percent(current['accessibility_pct'])}."
+        )
+
+    caveat = (
+        "Gemeint ist nur der Zugang bis zum Einstieg – also Fußweg plus Wartezeit "
+        "bis zu einer passenden Abfahrt. Die anschließende Fahrt und die Dauer bis "
+        "zum eigentlichen Ziel sind hier nicht enthalten."
+    )
+    return message, caveat
+
+
 def render_story_insight(
     current: Mapping[str, float | int],
     reference: Mapping[str, float | int],
@@ -114,3 +175,28 @@ def render_story_insight(
     st.markdown("## Auf einen Blick")
     st.markdown(f"**{headline}**")
     st.caption(detail)
+
+
+def render_everyday_explanation(
+    current: Mapping[str, float | int],
+    reference: Mapping[str, float | int],
+    selected_hour: int,
+    reference_hour: int,
+    threshold: int,
+    after_dark: bool,
+    synthetic: bool,
+) -> None:
+    """Zeigt die alltagsnahe Bedeutung mitsamt einer klaren Abgrenzung."""
+    message, caveat = build_everyday_explanation(
+        current=current,
+        reference=reference,
+        selected_hour=selected_hour,
+        reference_hour=reference_hour,
+        threshold=threshold,
+        after_dark=after_dark,
+        synthetic=synthetic,
+    )
+    with st.container(border=True):
+        st.markdown("### Was bedeutet das im Alltag?")
+        st.write(message)
+        st.caption(caveat)
