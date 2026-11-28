@@ -298,7 +298,7 @@ def render_methodology(
     st.markdown("### Wie wurde die Qualität geprüft?")
     quality, data_quality = st.columns(2, gap="medium")
     with quality:
-        st.metric("71", "Dashboardtests bestanden")
+        st.metric("77", "Dashboardtests bestanden")
         st.caption("Letzter bestätigter CI-Lauf am 28.11.2026")
     with data_quality:
         st.metric("11", "Datenqualitätsprüfungen")
