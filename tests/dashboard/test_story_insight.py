@@ -1,6 +1,9 @@
 """Tests für die filterabhängige Kernaussage des Dashboards."""
 
-from dashboard.components.story_insight import build_story_insight
+from dashboard.components.story_insight import (
+    build_everyday_explanation,
+    build_story_insight,
+)
 
 
 def _metrics(
@@ -101,3 +104,54 @@ def test_unchanged_accessibility_is_described_without_claiming_an_increase_or_dr
     )
 
     assert "bleibt nahezu unverändert" in headline
+
+
+
+def test_everyday_explanation_translates_evening_drop_without_overclaiming():
+    message, caveat = build_everyday_explanation(
+        current=_metrics(59.5, additional=3712),
+        reference=_metrics(85.4),
+        selected_hour=20,
+        reference_hour=12,
+        threshold=25,
+        after_dark=True,
+        synthetic=True,
+    )
+
+    assert "synthetischen Beispielszenario" in message
+    assert "3.712 Einwohnern" in message
+    assert "25-Minuten-Grenze" in message
+    assert "Fußweg plus Wartezeit" in caveat
+    assert "anschließende Fahrt" in caveat
+
+
+def test_everyday_explanation_for_single_snapshot_uses_plain_language():
+    message, caveat = build_everyday_explanation(
+        current=_metrics(59.5),
+        reference=_metrics(85.4),
+        selected_hour=20,
+        reference_hour=12,
+        threshold=25,
+        after_dark=False,
+        synthetic=False,
+    )
+
+    assert "Wenn du um 20:00 Uhr losmöchtest" in message
+    assert "59,5 %" in message
+    assert "Im ausgewählten Datensatz" not in message
+    assert "bis zum Einstieg" in caveat
+
+
+def test_everyday_explanation_guides_user_when_day_reference_is_selected():
+    message, _ = build_everyday_explanation(
+        current=_metrics(85.4),
+        reference=_metrics(85.4),
+        selected_hour=12,
+        reference_hour=12,
+        threshold=25,
+        after_dark=True,
+        synthetic=True,
+    )
+
+    assert "Tagesreferenz um 12:00 Uhr" in message
+    assert "Wähle eine andere Uhrzeit" in message
