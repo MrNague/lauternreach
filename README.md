@@ -114,3 +114,7 @@ Verbesserungen des bestehenden Busangebots.
 Die vollständige Beschreibung der Methodik,
 Ergebnisse und Einschränkungen befindet sich in
 [Mobility Lab](docs/MOBILITY_LAB.md).
+
+## Lizenz
+
+Code: [MIT](LICENSE). Die verwendeten Daten (VRN, Zensus 2022, OpenStreetMap) behalten ihre eigenen Lizenzen.
